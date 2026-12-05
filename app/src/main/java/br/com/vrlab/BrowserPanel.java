@@ -18,7 +18,7 @@ import java.util.ArrayList;
 
 /** One hardware-rendered WebView on an app-private virtual display. Both VR eyes reuse one image. */
 final class BrowserPanel {
-    static final int W=960, TOP=160, H=380, KEY_TOP=352;
+    static final int W=960, TOP=160, H=380, KEY_TOP=60, KEY_H=256;
     private final MainActivity a;
     private final Object frameLock=new Object();
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -28,7 +28,7 @@ final class BrowserPanel {
     private volatile boolean active,closed; private long lastCapture;
     private boolean keyboard,addressMode,shift,symbols,pressed; private long downTime;
     private float lastX,lastY; private boolean moved; private String address="",status="",error="";
-    private final ArrayList<Key> keys=new ArrayList<>();
+    private final ArrayList<Key> keys=new ArrayList<>(); private boolean keysShift,keysSymbols;
     private static final class Key { final RectF r; final String label; Key(float x,float y,float w,float h,String s){r=new RectF(x,y,x+w,y+h);label=s;} }
     BrowserPanel(MainActivity activity){a=activity;}
     void open(){if(closed)return;active=true;if(web==null){try{create();}catch(Exception e){error="Tela virtual indisponível: "+e.getClass().getSimpleName();dispose();}}else{try{display.setSurface(reader.getSurface());web.onResume();}catch(Exception e){error="Falha ao reabrir navegador";dispose();}}}
@@ -91,12 +91,24 @@ final class BrowserPanel {
         rect(c,264,103,522,48,addressMode?0xff49657e:0xff101b29);c.save();c.clipRect(274,104,776,150);String shown=address.isEmpty()?"Pesquisar ou digitar endereço":address;p.setTextSize(23);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));while(shown.length()>1&&p.measureText(shown)>500)shown=addressMode?shown.substring(1):shown.substring(0,shown.length()-1);text(c,shown,274,135,23,Color.WHITE);c.restore();
         button(c,790,103,162,48,keyboard?"Ocultar teclado":"Teclado");
         if(!error.isEmpty()||!status.isEmpty()){p.setColor(0xff23384e);c.drawRect(0,TOP,W,TOP+34,p);text(c,error.isEmpty()?status:error,12,TOP+24,20,Color.WHITE);}
-        if(keyboard){p.setColor(0xff111e2d);c.drawRect(0,KEY_TOP,W,540,p);layoutKeys();for(Key k:keys)button(c,k.r.left,k.r.top,k.r.width(),k.r.height(),k.label);}
+        
     }
-    private void layoutKeys(){keys.clear();String[] rows=symbols?new String[]{"1234567890","@#%&*()-_+","/:;!?.,="}:new String[]{"qwertyuiop","asdfghjkl","zxcvbnm"};for(int row=0;row<3;row++){String str=rows[row];float step=78, x=(W-str.length()*step)/2;for(int i=0;i<str.length();i++){String k=str.substring(i,i+1);keys.add(new Key(x+i*step,KEY_TOP+4+row*44,step-5,40,shift?k.toUpperCase(java.util.Locale.ROOT):k));}}String[] bottom={"ABC/123","Shift","/",".","Espaço","Apagar","Ir/Enter","Fechar"};float[] widths={116,88,58,58,240,112,128,112};float x=8;for(int i=0;i<bottom.length;i++){keys.add(new Key(x,KEY_TOP+136,widths[i]-5,44,bottom[i]));x+=widths[i];}}
-    boolean content(float x,float y){return x>=0&&x<W&&y>=TOP&&y<(keyboard?KEY_TOP:540)&&error.isEmpty()&&web!=null;}
-    boolean chrome(float x,float y){return y>=98&&y<TOP||keyboard&&y>=KEY_TOP;}
-    void click(float x,float y){if(y>=103&&y<151){cancel();if(x<64){if(web!=null&&web.canGoBack())web.goBack();}else if(x<122){if(web!=null&&web.canGoForward())web.goForward();}else if(x<188){if(web!=null)web.reload();}else if(x<262){navigate(BrowserRules.HOME);}else if(x<788){addressMode=true;keyboard=true;address="";}else{keyboard=!keyboard;addressMode=false;}return;}if(keyboard&&y>=KEY_TOP){layoutKeys();for(Key k:keys)if(k.r.contains(x,y)){key(k.label);return;}}}
+    private void layoutKeys(){if(!keys.isEmpty()&&keysShift==shift&&keysSymbols==symbols)return;keys.clear();keysShift=shift;keysSymbols=symbols;String[] rows=symbols?new String[]{"1234567890","@#%&*()-_+","/:;!?.,="}:new String[]{"qwertyuiop","asdfghjkl","zxcvbnm"};for(int row=0;row<3;row++){String str=rows[row];float step=78, x=(W-str.length()*step)/2;for(int i=0;i<str.length();i++){String k=str.substring(i,i+1);keys.add(new Key(x+i*step,KEY_TOP+4+row*44,step-5,40,shift?k.toUpperCase(java.util.Locale.ROOT):k));}}String[] bottom={"ABC/123","Shift","/",".","Espaço","Apagar","Ir/Enter","Fechar"};float[] widths={116,88,58,58,240,112,128,112};float x=8;for(int i=0;i<bottom.length;i++){keys.add(new Key(x,KEY_TOP+136,widths[i]-5,44,bottom[i]));x+=widths[i];}}
+    boolean content(float x,float y){return x>=0&&x<W&&y>=TOP&&y<540&&error.isEmpty()&&web!=null;}
+    boolean chrome(float x,float y){return y>=98&&y<TOP;}
+    boolean keyboardVisible(){return keyboard;}
+    void closeKeyboard(){keyboard=false;addressMode=false;}
+    void drawKeyboard(Canvas c,float distance,float curve){
+        c.drawColor(0xff111e2d);p.setColor(0xff23384e);c.drawRect(0,0,W,56,p);
+        text(c,String.format(java.util.Locale.US,"TECLADO  •  %.2f m  •  %.0f°",distance,curve),18,36,24,Color.WHITE);
+        text(c,"SEGURE PARA MOVER",410,35,18,0xffb1cde0);
+        button(c,650,7,90,42,"− dist.");button(c,746,7,90,42,"+ dist.");button(c,842,7,110,42,"Fechar");
+        layoutKeys();for(Key k:keys){rect(c,k.r.left,k.r.top,k.r.width(),k.r.height(),0xff30475e);p.setTextSize(26);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));text(c,k.label,k.r.centerX()-p.measureText(k.label)/2,k.r.centerY()+9,26,Color.WHITE);}
+        p.setColor(0xff64849e);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRect(2,2,W-2,KEY_H-2,p);p.setStyle(Paint.Style.FILL);
+    }
+    boolean keyArea(float x,float y){if(!keyboard||y<KEY_TOP)return false;layoutKeys();for(Key k:keys)if(k.r.contains(x,y))return true;return false;}
+    void keyboardClick(float x,float y){if(!keyboard)return;layoutKeys();for(Key k:keys)if(k.r.contains(x,y)){key(k.label);return;}}
+    void click(float x,float y){if(y>=103&&y<151){cancel();if(x<64){if(web!=null&&web.canGoBack())web.goBack();}else if(x<122){if(web!=null&&web.canGoForward())web.goForward();}else if(x<188){if(web!=null)web.reload();}else if(x<262){navigate(BrowserRules.HOME);}else if(x<788){addressMode=true;keyboard=true;address="";}else{keyboard=!keyboard;addressMode=false;}return;}}
     private void navigate(String s){if(web==null)return;try{String url=BrowserRules.navigate(s);address=url;keyboard=false;addressMode=false;error="";web.loadUrl(url);}catch(IllegalArgumentException e){error=e.getMessage();}}
     private void key(String k){switch(k){case "ABC/123":symbols=!symbols;return;case "Shift":shift=!shift;return;case "Fechar":keyboard=false;addressMode=false;return;case "Ir/Enter":if(addressMode)navigate(address);else type("",false,true);return;case "Apagar":if(addressMode){if(!address.isEmpty())address=address.substring(0,address.length()-1);}else type("",true,false);return;case "Espaço":k=" ";break;default:break;}if(addressMode){if(address.length()<2048)address+=k;}else type(k,false,false);if(shift)shift=false;}
     private void type(String text,boolean delete,boolean enter){if(web==null)return;String js="(function(t,d,e){var a=document.activeElement;if(!a)return false;if(e){var ok=a.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true}));a.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',code:'Enter',bubbles:true}));if(ok&&a.form&&a.tagName==='INPUT'&&a.form.requestSubmit)a.form.requestSubmit();return true;}if(a.isContentEditable){document.execCommand(d?'delete':'insertText',false,t);return true;}if(a.tagName!=='INPUT'&&a.tagName!=='TEXTAREA')return false;try{var s=a.selectionStart,n=a.selectionEnd;if(s==null||n==null){s=n=a.value.length;}if(d&&s===n)s=Math.max(0,s-1);var v=a.value.slice(0,s)+(d?'':t)+a.value.slice(n);var proto=a.tagName==='INPUT'?HTMLInputElement.prototype:HTMLTextAreaElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(a,v);try{a.setSelectionRange(s+(d?0:t.length),s+(d?0:t.length));}catch(_){}a.dispatchEvent(new Event('input',{bubbles:true}));return true;}catch(_){return false;}})("+JSONObject.quote(text)+","+delete+","+enter+")";web.evaluateJavascript(js,result->{if("false".equals(result))status="Selecione um campo de texto";else status="";});}

@@ -1,14 +1,19 @@
-# VR Lab V0.3.0 — navegador VR e assinatura permanente
+# VR Lab V0.3.1 — janelas independentes e ergonomia
 
-Base V0.2.1. O rastreamento, câmera, calibração, projeção e geometria curva permanecem da versão anterior. `versionCode=4`, `applicationId=br.com.vrlab`. Não há mudança na chave já existente.
+Base V0.3.0 aprovada pelo usuário. `versionCode=5`, `applicationId=br.com.vrlab`. Rastreamento, câmera, filtro, previsão, WebView, captura e atualizador preservados. Sem nova exigência de assinatura para APK de teste.
 
-## Como testar a V0.3
+## Como testar
 
-- Menu principal > NAVEGADOR. O navegador usa um WebView numa tela virtual privada e captura uma única imagem para ambos os olhos (até 12 atualizações/s da textura, independentemente da renderização VR).
-- Pinça sobre um link para clicar; segure a pinça e mova para rolar. Duas pinças redimensionam o painel; a barra superior move o painel. VOLTAR retorna ao menu VR e suspende a captura.
-- Pinça na barra de endereço abre o teclado virtual; digite um domínio HTTPS ou pesquisa e use Ir/Enter. Para escrever em um site, selecione um campo, toque em Teclado e use as teclas. ABC/123 alterna símbolos. Fechar oculta o teclado. O teclado cobre a região inferior; feche-o para interagir com essa região. Campos complexos e vídeo precisam de teste; não há garantia de compatibilidade com DRM, login Google ou páginas que abrem janelas adicionais. Apenas uma janela web nesta versão. Não use o headset enquanto se desloca.
-- O navegador restringe navegação HTTPS, bloqueia acesso direto a arquivos/conteúdo locais, não expõe ponte JavaScript e não concede câmera/microfone aos sites. Não ignora erros de certificado.
-- Em caso de imagem branca ou erro da tela virtual, retorne ao início. O comportamento do display virtual e a latência precisam ser validados no Moto G54. Não é ainda um navegador de uso crítico.
+- Entre no VR e escolha NAVEGADOR. O menu principal permanece aberto à esquerda e o navegador aparece em painel próprio. Feche o navegador pelo botão FECHAR na sua barra ou FECHAR WEB no menu. Ao reabrir, a página anterior permanece disponível enquanto o WebView estiver vivo.
+- Toque na barra de endereço ou no botão Teclado. O teclado aparece abaixo em uma superfície curva própria, sem reduzir ou cobrir a página na posição inicial. Selecione um campo do site antes de usar o teclado para texto do site. Pinça numa tecla; solte para digitar novamente. ABC/123 alterna símbolos. Fechar oculta só o teclado.
+- Distâncias padrão: menu 3,20 m, navegador 3,40 m, teclado 2,80 m. Larguras: 1,85 m, 2,40 m e 2,40 m. Curvaturas: 45°, 45° e 25°. Todas ajustáveis em calibração (duplo toque fora do headset); os controles −/+ dist. no cabeçalho mudam só a janela correspondente.
+- Mova cada janela segurando a pinça na área livre da barra superior. Duas pinças na área livre do mesmo painel redimensionam só aquele painel. Não use a área de conteúdo web ou as teclas para iniciar redimensionamento. Pinça e arrasto no conteúdo web continuam rolando a página.
+- Recentralizar no menu restaura as posições de todos os painéis em relação à cabeça, sem mudar seus tamanhos ou distâncias. Para alcançar a janela lateral, vire levemente a cabeça. A renderização usa ordenação por distância do centro da janela, e a seleção segue a mesma ordem quando há sobreposição; não é um compositor 3D com teste de profundidade por pixel.
+- A captura do WebView continua limitada a cerca de 12 FPS. Duas texturas a mais são desenhadas no ambiente; fluidez e conforto precisam de teste no telefone. As posições e ajustes são da sessão atual (não há novo sistema de persistência). Campos web complexos, vídeo DRM e logins externos permanecem limitados pelo WebView. Não use enquanto se desloca.
+
+## Validação local
+
+Testes Java de geometria, projeção, endereços e regras de atualização passaram; 4.995 novos testes ponto/raio e ausência de sobreposição na configuração padrão, mais 6.075 inversões anteriores. Sintaxe dos fontes Java analisada pelo compilador. Não foi feita compilação Android local nem teste em aparelho.
 
 ## Enviar atualização (Windows)
 
@@ -20,18 +25,19 @@ O acesso de chat não permite criar GitHub Secrets; configure no seu PC. A chave
 
 1. Instale GitHub CLI e JDK 17 se ainda não tiver: `winget install --id GitHub.cli -e` e `winget install --id EclipseAdoptium.Temurin.17.JDK -e`. Reabra PowerShell. Na pasta extraída execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Configurar-Assinatura.ps1`. O script pede login/confirmacao, verifica se os secrets existem, gera chave local PKCS12 e senha aleatória (se necessário) e cadastra `VRLAB_KEYSTORE_BASE64` e `VRLAB_KEY_PASSWORD` via entrada privada da CLI. Se ambos já existirem, não sobrescreve nada; se apenas um existir, para por segurança. Se preferir, use `Criar-Assinatura.ps1` e configure os dois secrets manualmente em https://github.com/Churrus/VR-Lab/settings/secrets/actions.
 2. Faça backup privado da pasta `%USERPROFILE%\VRLab-assinatura-privada` (chave e senha). Não publique nem perca a chave. O .gitignore não impede envio manual pelo navegador; não arraste a pasta privada para o GitHub.
-3. Após a compilação debug da V0.3 terminar verde, abra https://github.com/Churrus/VR-Lab/actions, selecione Compilar VR Lab APK, clique Run workflow, escolha main e marque publish. O workflow assina e verifica o APK e publica `VR-Lab.apk` e `update.json` no GitHub Releases.
+3. Após a compilação debug da V0.3.1 terminar verde, abra https://github.com/Churrus/VR-Lab/actions, selecione Compilar VR Lab APK, clique Run workflow, escolha main e marque publish. O workflow assina e verifica o APK e publica `VR-Lab.apk` e `update.json` no GitHub Releases.
 4. Baixe a versão OFICIAL em https://github.com/Churrus/VR-Lab/releases/latest. Desinstale a versão debug se a assinatura for diferente (isso apaga os dados locais), e instale a oficial. Não use o APK debug como base de atualização oficial. Não desative o Play Protect.
-5. Atualizações futuras: mantenha chave e applicationId, aumente versionCode/versionName, valide debug e execute publish. O app verifica Releases públicos, confere versão, SHA-256, pacote e certificado. No menu ATUALIZAÇÕES, confirme o download/instalação quando disponível. Não existe instalação silenciosa. A V0.3 oficial é a primeira instalação permanente se nenhuma release anterior tiver sido publicada. Para testar o atualizador, será preciso publicar uma versão posterior com a mesma chave.
+5. Atualizações futuras: mantenha chave e applicationId, aumente versionCode/versionName, valide debug e execute publish. O app verifica Releases públicos, confere versão, SHA-256, pacote e certificado. No menu ATUALIZAÇÕES, confirme o download/instalação quando disponível. Não existe instalação silenciosa. A V0.3.1 oficial é a primeira instalação permanente se nenhuma release anterior tiver sido publicada. Para testar o atualizador, será preciso publicar uma versão posterior com a mesma chave.
 
 ## Testes locais (JDK)
 
 ```
-javac -encoding UTF-8 -d out app/src/main/java/br/com/vrlab/{Math3,PanelGeometry,UpdateRules,BrowserRules}.java tests/{Math3Test,PanelGeometryTest,UpdateRulesTest,BrowserRulesTest}.java
+javac -encoding UTF-8 -d out app/src/main/java/br/com/vrlab/{Config,Math3,PanelGeometry,UpdateRules,BrowserRules}.java tests/{Math3Test,PanelGeometryTest,UpdateRulesTest,BrowserRulesTest,WindowLayoutTest}.java
 java -ea -cp out br.com.vrlab.Math3Test
 java -ea -cp out br.com.vrlab.PanelGeometryTest
 java -ea -cp out br.com.vrlab.UpdateRulesTest
 java -ea -cp out br.com.vrlab.BrowserRulesTest
+java -ea -cp out br.com.vrlab.WindowLayoutTest
 ```
 
 O SDK Android não está disponível no ambiente local de criação. A compilação real pelo GitHub e teste em aparelho são necessários; os testes matemáticos/Java não comprovam renderização do WebView ou desempenho. Não há assinatura privada neste projeto.

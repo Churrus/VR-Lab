@@ -4,13 +4,19 @@ package br.com.vrlab;
 final class PanelGeometry {
     static final float ASPECT=540f/960f;
     static float[] point(float u,float v,float w,float d,float cx,float cy,float degrees){
+        return point(u,v,w,d,cx,cy,degrees,ASPECT);
+    }
+    static float[] point(float u,float v,float w,float d,float cx,float cy,float degrees,float aspect){
         double a=Math.toRadians(degrees), s=(u-.5)*w;
         double x=s,z=-d;
         if(a>.001){double r=w/a,t=s/r;x=r*Math.sin(t);z+=r*(1-Math.cos(t));}
-        return new float[]{(float)(cx+x),cy+(.5f-v)*w*ASPECT,(float)z};
+        return new float[]{(float)(cx+x),cy+(.5f-v)*w*aspect,(float)z};
     }
     // Ray originates at viewer, points in world coordinates; intersect the same curved surface we draw.
     static float[] hit(float[] dir,float w,float d,float cx,float cy,float degrees){
+        return hit(dir,w,d,cx,cy,degrees,ASPECT);
+    }
+    static float[] hit(float[] dir,float w,float d,float cx,float cy,float degrees,float aspect){
         if(dir[2]>=-.001f)return null;
         double a=Math.toRadians(degrees), t=-d/dir[2];
         double u;
@@ -31,7 +37,7 @@ final class PanelGeometry {
             }
             if(Double.isNaN(t))return null;
         }
-        return new float[]{(float)u,(float)(.5-(dir[1]*t-cy)/(w*ASPECT))};
+        return new float[]{(float)u,(float)(.5-(dir[1]*t-cy)/(w*aspect))};
     }
     static float[] plane(float[] dir,float distance){if(dir[2]>=-.03f)return null;float t=-distance/dir[2];return new float[]{dir[0]*t,dir[1]*t};}
 }

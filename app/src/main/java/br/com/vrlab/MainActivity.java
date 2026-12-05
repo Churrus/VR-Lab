@@ -61,12 +61,18 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.3.0 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.3.1 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
-        slider(list,"Distância do painel (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
+        slider(list,"Distância do menu (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
         slider(list,"Curvatura total (0 = plano)",0,100,Math.round(config.curvature),"°",v->config.curvature=v);
         slider(list,"Largura do painel (cm)",70,300,Math.round(config.width*100),"",v->config.width=v/100f);
+        slider(list,"Distância do navegador (cm)",150,800,Math.round(config.browserDistance*100),"",v->config.browserDistance=v/100f);
+        slider(list,"Largura do navegador (cm)",100,340,Math.round(config.browserWidth*100),"",v->config.browserWidth=v/100f);
+        slider(list,"Curvatura do navegador",0,100,Math.round(config.browserCurve),"°",v->config.browserCurve=v);
+        slider(list,"Distância do teclado (cm)",150,600,Math.round(config.keyboardDistance*100),"",v->config.keyboardDistance=v/100f);
+        slider(list,"Largura do teclado (cm)",100,340,Math.round(config.keyboardWidth*100),"",v->config.keyboardWidth=v/100f);
+        slider(list,"Curvatura do teclado",0,100,Math.round(config.keyboardCurve),"°",v->config.keyboardCurve=v);
         slider(list,"Campo de visão vertical",45,110,Math.round(config.fov),"°",v->config.fov=v);
         slider(list,"IPD virtual",50,75,Math.round(config.ipd)," mm",v->config.ipd=v);
         slider(list,"Centro óptico (ajuste horizontal)",-15,15,Math.round(config.lensShift*100),"%",v->config.lensShift=v/100f);
