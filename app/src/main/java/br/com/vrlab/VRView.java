@@ -13,7 +13,7 @@ final class VRView extends View {
     private static final int COLS=24,ROWS=8;
     private final float[] mesh=new float[(COLS+1)*(ROWS+1)*2]; private final boolean[] wasPinch=new boolean[2];
     private final int[][] bones={{0,1},{1,2},{2,3},{3,4},{0,5},{5,6},{6,7},{7,8},{5,9},{9,10},{10,11},{11,12},{9,13},{13,14},{14,15},{15,16},{13,17},{17,18},{18,19},{19,20},{17,0}};
-    private final RectF[] buttons={new RectF(40,290,310,378),new RectF(345,290,615,378),new RectF(650,290,920,378),new RectF(40,398,310,486),new RectF(345,398,615,486),new RectF(650,398,920,486)};
+    private final RectF[] buttons={new RectF(40,290,310,378),new RectF(345,290,615,378),new RectF(650,290,920,378),new RectF(40,398,310,486),new RectF(345,398,615,486),new RectF(650,398,920,486),new RectF(690,495,930,535)};
     private final RectF dragBar=new RectF(28,16,932,94);
     private final String[][] labels={{"AJUSTES VR","TESTE DE MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","MÉTRICAS"},{"- CURVATURA","+ CURVATURA","PLANO / CURVO","- TAMANHO","+ TAMANHO","VOLTAR"},{"TESTAR PINÇA","MOSTRAR MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","VOLTAR"}};
     private int page=0,dragId=-1; private boolean resizing=false; private float dragX,dragY,startSpan,startWidth;
@@ -22,7 +22,7 @@ final class VRView extends View {
     VRView(MainActivity a,Config c,Tracking t){super(a);activity=a;config=c;tracking=t;setFocusable(true);}
     void resetGestures(){wasPinch[0]=wasPinch[1]=true;dragId=-1;resizing=false;lastInteractionFrame=tracking.latest.time;}
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);long now=SystemClock.uptimeMillis();if(lastDraw>0){float instant=1000f/Math.max(1,now-lastDraw);fps=fps==0?instant:.94f*fps+.06f*instant;}lastDraw=now;
-        view=activity.viewRotation();Tracking.Frame frame=tracking.latest;boolean fresh=now-frame.time<250;processGestures(frame,fresh,now);if(now-lastPanel>85){updatePanel(frame,fresh,now);lastPanel=now;}
+        view=activity.viewRotation();Tracking.Frame frame=tracking.latest;boolean fresh=now-frame.time<250;if(hasWindowFocus())processGestures(frame,fresh,now);else resetGestures();if(now-lastPanel>85){updatePanel(frame,fresh,now);lastPanel=now;}
         int count=config.stereo?2:1;int w=getWidth()/count,h=getHeight();if(w<=0||h<=0)return;
         for(int i=0;i<count;i++){canvas.save();canvas.translate(i*w,0);canvas.clipRect(0,0,w,h);halfW=w/2f;halfH=h/2f;focal=(float)(halfH/Math.tan(Math.toRadians(config.fov/2)));eye=count==2?(i==0?-1:1)*config.ipd/2000f:0;shift=count==2?(i==0?-1:1)*config.lensShift*halfW:0;
             canvas.drawColor(Color.rgb(15,24,38));drawRoom(canvas);drawPanel(canvas);if(fresh)drawHands(canvas,frame,now);canvas.restore();}
@@ -44,8 +44,8 @@ final class VRView extends View {
         else text(c,"Painel virtual • espaço 3D",40,197,27,0xffb2c7da,false);
         text(c,page==2?tracking.status+"  •  mãos: "+(fresh?frame.hands.length:0)+"  •  pinças: "+clicks:"Pinça na barra: mover  •  Duas pinças: redimensionar",40,240,25,Color.WHITE,false);
         text(c,"Duplo toque na tela: calibração das lentes",40,270,20,0xffb1c6d8,false);
-        for(int i=0;i<buttons.length;i++){RectF r=buttons[i];String label=labels[page][i];paint.setColor(page==2&&i==0&&now<flash?0xff247f64:i==hover?0xff39769a:0xff30475e);c.drawRoundRect(r,12,12,paint);paint.setTextSize(24);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float x=r.centerX()-paint.measureText(label)/2;text(c,label,x,r.centerY()+9,24,Color.WHITE,true);}
-        text(c,"V0.2  •  "+(config.curvature<.01f?"PLANO":"CURVO"),40,522,18,0xffb1c6d8,false);
+        for(int i=0;i<buttons.length;i++){RectF r=buttons[i];String label=i==6?"ATUALIZAÇÕES":labels[page][i];paint.setColor(page==2&&i==0&&now<flash?0xff247f64:i==hover?0xff39769a:0xff30475e);c.drawRoundRect(r,12,12,paint);paint.setTextSize(i==6?18:24);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float x=r.centerX()-paint.measureText(label)/2;text(c,label,x,r.centerY()+(i==6?6:9),i==6?18:24,Color.WHITE,true);}
+        text(c,"V0.2.1  •  "+activity.updateStatus(),40,522,18,0xffb1c6d8,false);
     }
     private void text(Canvas c,String s,float x,float y,float size,int color,boolean bold){paint.setColor(color);paint.setTextSize(size);paint.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));c.drawText(s,x,y,paint);}
     private float[] panelPoint(float u,float v){return PanelGeometry.point(u,v,config.width,config.distance,config.panelX,config.panelY,config.curvature);}
@@ -57,7 +57,7 @@ final class VRView extends View {
     private float[] direction(Tracking.Hand h,Tracking.Frame frame,long now){float[] p=landmark(h,8,frame,now),r=ray(p[0],p[1],frame.aspect);return Math3.vec(Math3.transpose(view),r[0],r[1],r[2]);}
     private float[] hit(Tracking.Hand h,Tracking.Frame frame,long now){float[] p=PanelGeometry.hit(direction(h,frame,now),config.width,config.distance,config.panelX,config.panelY,config.curvature);return p==null?null:new float[]{p[0]*960,p[1]*540};}
     void center(){activity.recenter();config.panelX=0;config.panelY=.05f;dragId=-1;resizing=false;}
-    private void action(int target,long now){if(page==0){switch(target){case 0:page=1;break;case 1:page=2;break;case 2:center();break;case 3:distance(-.25f);break;case 4:distance(.25f);break;case 5:config.metrics=!config.metrics;break;}}else if(page==1){switch(target){case 0:config.curvature=Math3.clamp(config.curvature-10,0,100);break;case 1:config.curvature=Math3.clamp(config.curvature+10,0,100);break;case 2:config.curvature=config.curvature>0?0:45;break;case 3:config.width=Math3.clamp(config.width-.15f,.7f,3);break;case 4:config.width=Math3.clamp(config.width+.15f,.7f,3);break;case 5:page=0;break;}}else{switch(target){case 0:clicks++;flash=now+350;break;case 1:config.showHands=!config.showHands;break;case 2:center();break;case 3:distance(-.25f);break;case 4:distance(.25f);break;case 5:page=0;break;}}lastPanel=0;}
+    private void action(int target,long now){if(target==6){activity.openUpdates();lastPanel=0;return;}if(page==0){switch(target){case 0:page=1;break;case 1:page=2;break;case 2:center();break;case 3:distance(-.25f);break;case 4:distance(.25f);break;case 5:config.metrics=!config.metrics;break;}}else if(page==1){switch(target){case 0:config.curvature=Math3.clamp(config.curvature-10,0,100);break;case 1:config.curvature=Math3.clamp(config.curvature+10,0,100);break;case 2:config.curvature=config.curvature>0?0:45;break;case 3:config.width=Math3.clamp(config.width-.15f,.7f,3);break;case 4:config.width=Math3.clamp(config.width+.15f,.7f,3);break;case 5:page=0;break;}}else{switch(target){case 0:clicks++;flash=now+350;break;case 1:config.showHands=!config.showHands;break;case 2:center();break;case 3:distance(-.25f);break;case 4:distance(.25f);break;case 5:page=0;break;}}lastPanel=0;}
     private void distance(float delta){config.distance=Math3.clamp(config.distance+delta,1,10);}
     private boolean onPanel(float[] p){return p!=null&&p[0]>=0&&p[0]<=960&&p[1]>=0&&p[1]<=540;}
     private void processGestures(Tracking.Frame f,boolean fresh,long now){
