@@ -55,9 +55,10 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     float[] viewRotation(){float[] n=neutral;return n==null?Math3.identity():Math3.mul(Math3.transpose(current),n);}
     private void slider(LinearLayout list,String title,int min,int max,int initial,String suffix,IntConsumer onChange){TextView label=new TextView(this);label.setTextColor(Color.WHITE);label.setText(title+": "+initial+suffix);list.addView(label);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(initial-min);list.addView(bar);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){label.setText(title+": "+(p+min)+suffix);onChange.accept(p+min);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.1 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.2 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
         slider(list,"Distância do painel (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
+        slider(list,"Curvatura total (0 = plano)",0,100,Math.round(config.curvature),"°",v->config.curvature=v);
         slider(list,"Largura do painel (cm)",70,300,Math.round(config.width*100),"",v->config.width=v/100f);
         slider(list,"Campo de visão vertical",45,110,Math.round(config.fov),"°",v->config.fov=v);
         slider(list,"IPD virtual",50,75,Math.round(config.ipd)," mm",v->config.ipd=v);
@@ -71,6 +72,6 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         Switch gpu=new Switch(this);gpu.setText("GPU (desligado = CPU)");gpu.setChecked(config.gpu);gpu.setOnCheckedChangeListener((b,v)->config.gpu=v);list.addView(gpu);
         Switch two=new Switch(this);two.setText("Rastrear duas mãos");two.setChecked(config.hands==2);two.setOnCheckedChangeListener((b,v)->config.hands=v?2:1);list.addView(two);
         Switch res=new Switch(this);res.setText("Resolução 640 × 480 (desligado = 320 × 240)");res.setChecked(config.resolution==640);res.setOnCheckedChangeListener((b,v)->config.resolution=v?640:320);list.addView(res);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("VR Lab • Ajustes").setView(scroll).setPositiveButton("Entrar no VR",(a,b)->{}).setNeutralButton("Recentralizar",(a,b)->recenter()).create();d.setOnDismissListener(x->{dialogOpen=false;if(oldResolution!=config.resolution)bindCamera();immersive();scene.resetGestures();});d.show();
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("VR Lab • Ajustes").setView(scroll).setPositiveButton("Entrar no VR",(a,b)->{}).setNeutralButton("Recentralizar",(a,b)->scene.center()).create();d.setOnDismissListener(x->{dialogOpen=false;if(oldResolution!=config.resolution)bindCamera();immersive();scene.resetGestures();});d.show();
     }
 }
