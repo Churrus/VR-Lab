@@ -7,5 +7,6 @@ final class Config {
     // Independent window geometry, in virtual metres.
     volatile float browserDistance=3.4f, browserWidth=2.4f, browserX=.55f, browserY=.48f, browserCurve=45f;
     volatile float keyboardDistance=2.8f, keyboardWidth=2.4f, keyboardX=.4f, keyboardY=-.65f, keyboardCurve=25f;
+    volatile float appDistance=2.55f, appWidth=2.45f, appX=0f, appY=.40f, appCurve=40f;
     volatile boolean gpu=true, stereo=true, metrics=true, showHands=true;
 }

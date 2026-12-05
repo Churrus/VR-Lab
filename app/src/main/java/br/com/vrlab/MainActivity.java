@@ -29,12 +29,13 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     private SensorManager sensors; private Sensor rotationSensor; private ProcessCameraProvider provider;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile float[] current=Math3.identity(), neutral; volatile boolean sensorReady;
+    private float[] lockedView;
     private boolean dialogOpen; private boolean destroyed;
     private Updater updater; private Button updateButton;
     @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);immersive();
         tracking=new Tracking(this,config);scene=new VRView(this,config,tracking);setContentView(scene);updater=new Updater(this);updater.check(false);
         sensors=(SensorManager)getSystemService(SENSOR_SERVICE);rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){startCamera();scene.post(this::settings);}else requestPermissions(new String[]{Manifest.permission.CAMERA},10);
+        if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){startCamera();}else requestPermissions(new String[]{Manifest.permission.CAMERA},10);
     }
     @Override public void onBackPressed(){if(scene!=null&&scene.exitBrowser())return;super.onBackPressed();}
     void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
@@ -42,7 +43,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     @Override protected void onResume(){super.onResume();if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);if(scene!=null)scene.resumeBrowser();}
     @Override protected void onPause(){sensors.unregisterListener(this);if(scene!=null)scene.pauseBrowser();super.onPause();}
     @Override protected void onDestroy(){destroyed=true;if(scene!=null)scene.closeBrowser();if(updater!=null)updater.close();if(provider!=null)provider.unbindAll();worker.execute(tracking::close);worker.shutdown();super.onDestroy();}
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==10){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else tracking.status="Câmera sem permissão";scene.post(this::settings);}}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==10){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else tracking.status="Câmera sem permissão";}}
     private void startCamera(){
         ListenableFuture<ProcessCameraProvider> f=ProcessCameraProvider.getInstance(this);
         f.addListener(()->{if(destroyed)return;try{provider=f.get();bindCamera();}catch(Exception e){tracking.status="Câmera indisponível";}},ContextCompat.getMainExecutor(this));
@@ -53,15 +54,17 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     }catch(Exception e){tracking.status="Falha na câmera: "+e.getClass().getSimpleName();}}
     @Override public void onSensorChanged(SensorEvent event){float[] raw=new float[9],remap=new float[9];SensorManager.getRotationMatrixFromVector(raw,event.values);int rotation=getWindowManager().getDefaultDisplay().getRotation();int x=SensorManager.AXIS_X,y=SensorManager.AXIS_Y;if(rotation==Surface.ROTATION_90){x=SensorManager.AXIS_Y;y=SensorManager.AXIS_MINUS_X;}else if(rotation==Surface.ROTATION_270){x=SensorManager.AXIS_MINUS_Y;y=SensorManager.AXIS_X;}else if(rotation==Surface.ROTATION_180){x=SensorManager.AXIS_MINUS_X;y=SensorManager.AXIS_MINUS_Y;}SensorManager.remapCoordinateSystem(raw,x,y,remap);current=remap;if(neutral==null)neutral=remap;sensorReady=true;}
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
-    void recenter(){if(sensorReady)neutral=current;}
-    float[] viewRotation(){float[] n=neutral;return n==null?Math3.identity():Math3.mul(Math3.transpose(current),n);}
+    void recenter(){if(sensorReady)neutral=current;if(lockedView!=null)lockedView=Math3.identity();}
+    boolean viewLocked(){return lockedView!=null;}
+    void toggleViewLock(){if(lockedView==null)lockedView=viewRotation();else{if(sensorReady)neutral=Math3.mul(current,lockedView);lockedView=null;}}
+    float[] viewRotation(){if(lockedView!=null)return lockedView;float[] n=neutral;return n==null?Math3.identity():Math3.mul(Math3.transpose(current),n);}
     private void slider(LinearLayout list,String title,int min,int max,int initial,String suffix,IntConsumer onChange){TextView label=new TextView(this);label.setTextColor(Color.WHITE);label.setText(title+": "+initial+suffix);list.addView(label);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(initial-min);list.addView(bar);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){label.setText(title+": "+(p+min)+suffix);onChange.accept(p+min);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});}
     String updateStatus(){return updater==null?"":updater.panelStatus();}
     void updateUi(){if(updateButton!=null)updateButton.setText("Atualizações • "+updateStatus());}
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.4.0 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.4.1 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
         slider(list,"Distância do menu (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
@@ -70,6 +73,9 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         slider(list,"Distância do navegador (cm)",150,800,Math.round(config.browserDistance*100),"",v->config.browserDistance=v/100f);
         slider(list,"Largura do navegador (cm)",100,340,Math.round(config.browserWidth*100),"",v->config.browserWidth=v/100f);
         slider(list,"Curvatura do navegador",0,100,Math.round(config.browserCurve),"°",v->config.browserCurve=v);
+        slider(list,"Distância dos apps Android (cm)",150,800,Math.round(config.appDistance*100),"",v->config.appDistance=v/100f);
+        slider(list,"Largura dos apps Android (cm)",100,340,Math.round(config.appWidth*100),"",v->config.appWidth=v/100f);
+        slider(list,"Curvatura dos apps Android",0,100,Math.round(config.appCurve),"°",v->config.appCurve=v);
         slider(list,"Distância do teclado (cm)",150,600,Math.round(config.keyboardDistance*100),"",v->config.keyboardDistance=v/100f);
         slider(list,"Largura do teclado (cm)",100,340,Math.round(config.keyboardWidth*100),"",v->config.keyboardWidth=v/100f);
         slider(list,"Curvatura do teclado",0,100,Math.round(config.keyboardCurve),"°",v->config.keyboardCurve=v);
@@ -86,6 +92,6 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         Switch gpu=new Switch(this);gpu.setText("GPU (desligado = CPU)");gpu.setChecked(config.gpu);gpu.setOnCheckedChangeListener((b,v)->config.gpu=v);list.addView(gpu);
         Switch two=new Switch(this);two.setText("Rastrear duas mãos");two.setChecked(config.hands==2);two.setOnCheckedChangeListener((b,v)->config.hands=v?2:1);list.addView(two);
         Switch res=new Switch(this);res.setText("Resolução 640 × 480 (desligado = 320 × 240)");res.setChecked(config.resolution==640);res.setOnCheckedChangeListener((b,v)->config.resolution=v?640:320);list.addView(res);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("VR Lab • Ajustes").setView(scroll).setPositiveButton("Entrar no VR",(a,b)->{}).setNeutralButton("Recentralizar",(a,b)->scene.center()).create();d.setOnDismissListener(x->{dialogOpen=false;updateButton=null;if(oldResolution!=config.resolution)bindCamera();immersive();scene.resetGestures();});d.show();
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("VR Lab • Ajustes").setView(scroll).setPositiveButton("Voltar ao VR",(a,b)->{}).setNeutralButton("Recentralizar",(a,b)->scene.center()).create();d.setOnDismissListener(x->{dialogOpen=false;updateButton=null;if(oldResolution!=config.resolution)bindCamera();immersive();scene.resetGestures();});d.show();
     }
 }
