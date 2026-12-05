@@ -36,11 +36,12 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         sensors=(SensorManager)getSystemService(SENSOR_SERVICE);rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){startCamera();scene.post(this::settings);}else requestPermissions(new String[]{Manifest.permission.CAMERA},10);
     }
+    @Override public void onBackPressed(){if(scene!=null&&scene.exitBrowser())return;super.onBackPressed();}
     void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
-    @Override protected void onResume(){super.onResume();if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);}
-    @Override protected void onPause(){sensors.unregisterListener(this);super.onPause();}
-    @Override protected void onDestroy(){destroyed=true;if(updater!=null)updater.close();if(provider!=null)provider.unbindAll();worker.execute(tracking::close);worker.shutdown();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);if(scene!=null)scene.resumeBrowser();}
+    @Override protected void onPause(){sensors.unregisterListener(this);if(scene!=null)scene.pauseBrowser();super.onPause();}
+    @Override protected void onDestroy(){destroyed=true;if(scene!=null)scene.closeBrowser();if(updater!=null)updater.close();if(provider!=null)provider.unbindAll();worker.execute(tracking::close);worker.shutdown();super.onDestroy();}
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==10){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else tracking.status="Câmera sem permissão";scene.post(this::settings);}}
     private void startCamera(){
         ListenableFuture<ProcessCameraProvider> f=ProcessCameraProvider.getInstance(this);
@@ -60,7 +61,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.2.1 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.3.0 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
         slider(list,"Distância do painel (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);

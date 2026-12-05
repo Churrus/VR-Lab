@@ -1,15 +1,15 @@
-# Upload only the explicit V0.2.1 patch files, in a single non-forced commit.
+# Upload only the explicit V0.3 patch files, in a single non-forced commit.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $git = Get-Command git.exe -ErrorAction SilentlyContinue
 if (!$git) { throw 'Instale Git for Windows (https://git-scm.com/download/win) e tente novamente.' }
 function Git-Run { & $git.Source @args; if ($LASTEXITCODE -ne 0) { throw "Git falhou: $($args -join ' ')" } }
 $files = @(
- '.github/workflows/build.yml', '.gitignore', 'README.md', 'app/build.gradle',
- 'app/src/main/AndroidManifest.xml', 'app/src/main/java/br/com/vrlab/MainActivity.java',
- 'app/src/main/java/br/com/vrlab/UpdateRules.java', 'app/src/main/java/br/com/vrlab/Updater.java',
- 'app/src/main/java/br/com/vrlab/VRView.java', 'app/src/main/res/xml/update_paths.xml',
- 'tests/UpdateRulesTest.java', 'tools/Criar-Assinatura.ps1', 'tools/Enviar-Atualizacao.ps1'
+ 'README.md', 'app/build.gradle', 'app/src/main/AndroidManifest.xml',
+ 'app/src/main/java/br/com/vrlab/MainActivity.java', 'app/src/main/java/br/com/vrlab/VRView.java',
+ 'app/src/main/java/br/com/vrlab/BrowserPanel.java', 'app/src/main/java/br/com/vrlab/BrowserRules.java',
+ 'tests/BrowserRulesTest.java', 'tools/Criar-Assinatura.ps1', 'tools/Configurar-Assinatura.ps1',
+ 'tools/Enviar-Atualizacao.ps1'
 )
 foreach ($f in $files) { if (!(Test-Path -LiteralPath (Join-Path $root $f) -PathType Leaf)) { throw "Arquivo faltando: $f. Extraia o ZIP completo." } }
 $dir = Join-Path $env:TEMP ('vrlab-update-'+[Guid]::NewGuid().ToString('N'))
@@ -19,7 +19,7 @@ Push-Location $dir
 try {
     # Verify the expected tested baseline, rather than overwrite a later version.
     $version = Get-Content -Raw app/build.gradle
-    if ($version -notmatch "versionName\s+'0\.2\.0'" -and $version -notmatch "versionName\s+'0\.2\.1'") { throw 'A versao do repositorio nao e 0.2.0/0.2.1; nao sobrescreva sem revisar.' }
+    if ($version -notmatch "versionName\s+'0\.2\.1'" -and $version -notmatch "versionName\s+'0\.3\.0'") { throw 'A versao do repositorio nao e 0.2.1/0.3.0; nao sobrescreva sem revisar.' }
     foreach ($f in $files) {
         $to = Join-Path $dir $f
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
@@ -32,7 +32,7 @@ try {
     if ($LASTEXITCODE -ne 1) { throw 'Falha ao comparar arquivos.' }
     $confirm = Read-Host 'Enviar estes arquivos para Churrus/VR-Lab main? Digite SIM'
     if ($confirm -ne 'SIM') { Write-Host 'Envio cancelado.'; return }
-    Git-Run commit -m 'VR Lab v0.2.1 - atualizador e publicacao assinada'
+    Git-Run commit -m 'VR Lab v0.3.0 - navegador e teclado VR'
     Git-Run push origin main
     Write-Host 'Envio concluido. Confira https://github.com/Churrus/VR-Lab/actions'
 } finally { Pop-Location; Write-Host "Copia local preservada em $dir" }
