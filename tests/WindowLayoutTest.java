@@ -9,7 +9,7 @@ public class WindowLayoutTest {
     static float aspect(int w){return w==2?256f/960:PanelGeometry.ASPECT;}
     static float[] hit(Config c,int w,float[] dir){return PanelGeometry.hit(dir,width(c,w),depth(c,w),x(c,w),y(c,w),curve(c,w),aspect(w));}
     static boolean inside(float[] p){return p!=null&&p[0]>=-.00001&&p[0]<=1.00001&&p[1]>=-.00001&&p[1]<=1.00001;}
-    public static void main(String[] args){Config c=new Config();c.panelX=-1.78f;c.panelY=.22f;
+    public static void main(String[] args){Config c=new Config();c.panelX=-1.62f;c.panelY=.22f;c.width=1.25f;
         int n=0;for(int w=0;w<3;w++)for(int i=0;i<=24;i++)for(int j=0;j<=8;j++){
             float u=i/24f,v=j/8f;float[] p=point(c,w,u,v),q=hit(c,w,p);
             if(!inside(q)||Math.abs(q[0]-u)>.0002||Math.abs(q[1]-v)>.0002)throw new AssertionError("UV "+w+" "+u+" "+v);n++;

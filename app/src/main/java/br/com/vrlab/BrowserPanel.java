@@ -107,6 +107,8 @@ final class BrowserPanel {
         p.setColor(0xff64849e);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRect(2,2,W-2,KEY_H-2,p);p.setStyle(Paint.Style.FILL);
     }
     boolean keyArea(float x,float y){if(!keyboard||y<KEY_TOP)return false;layoutKeys();for(Key k:keys)if(k.r.contains(x,y))return true;return false;}
+    boolean externalKeyArea(float x,float y){if(y<KEY_TOP)return false;layoutKeys();for(Key k:keys)if(k.r.contains(x,y))return true;return false;}
+    void externalKeyboardClick(float x,float y,java.util.function.Consumer<String> sink){layoutKeys();for(Key k:keys)if(k.r.contains(x,y)){String label=k.label;if(label.equals("ABC/123")){symbols=!symbols;return;}if(label.equals("Shift")){shift=!shift;return;}sink.accept(label);if(shift)shift=false;return;}}
     void keyboardClick(float x,float y){if(!keyboard)return;layoutKeys();for(Key k:keys)if(k.r.contains(x,y)){key(k.label);return;}}
     void click(float x,float y){if(y>=103&&y<151){cancel();if(x<64){if(web!=null&&web.canGoBack())web.goBack();}else if(x<122){if(web!=null&&web.canGoForward())web.goForward();}else if(x<188){if(web!=null)web.reload();}else if(x<262){navigate(BrowserRules.HOME);}else if(x<788){addressMode=true;keyboard=true;address="";}else{keyboard=!keyboard;addressMode=false;}return;}}
     private void navigate(String s){if(web==null)return;try{String url=BrowserRules.navigate(s);address=url;keyboard=false;addressMode=false;error="";web.loadUrl(url);}catch(IllegalArgumentException e){error=e.getMessage();}}

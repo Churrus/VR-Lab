@@ -61,7 +61,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.3.1 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.4.0 • Calibre fora do headset. Duplo toque para voltar aos ajustes. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
         slider(list,"Distância do menu (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
@@ -82,6 +82,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         slider(list,"Correção vertical da mão",-25,25,Math.round(config.cameraY*100),"%",v->config.cameraY=v/100f);
         slider(list,"Suavização",0,85,Math.round(config.smoothing),"%",v->config.smoothing=v);
         slider(list,"Predição",0,35,Math.round(config.prediction)," ms",v->config.prediction=v);
+        Switch metrics=new Switch(this);metrics.setText("Indicadores de desempenho");metrics.setChecked(config.metrics);metrics.setOnCheckedChangeListener((b,v)->config.metrics=v);list.addView(metrics);
         Switch gpu=new Switch(this);gpu.setText("GPU (desligado = CPU)");gpu.setChecked(config.gpu);gpu.setOnCheckedChangeListener((b,v)->config.gpu=v);list.addView(gpu);
         Switch two=new Switch(this);two.setText("Rastrear duas mãos");two.setChecked(config.hands==2);two.setOnCheckedChangeListener((b,v)->config.hands=v?2:1);list.addView(two);
         Switch res=new Switch(this);res.setText("Resolução 640 × 480 (desligado = 320 × 240)");res.setChecked(config.resolution==640);res.setOnCheckedChangeListener((b,v)->config.resolution=v?640:320);list.addView(res);

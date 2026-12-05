@@ -1,43 +1,25 @@
-# VR Lab V0.3.1 — janelas independentes e ergonomia
+# VR Lab V0.4.0 — Android Apps (experimental)
 
-Base V0.3.0 aprovada pelo usuário. `versionCode=5`, `applicationId=br.com.vrlab`. Rastreamento, câmera, filtro, previsão, WebView, captura e atualizador preservados. Sem nova exigência de assinatura para APK de teste.
+Base V0.3.1 aprovada. `applicationId=br.com.vrlab`, `versionCode=6`. O código Tracking.java, Config.java, Math3.java, PanelGeometry.java e atualizador são os mesmos da base. O navegador permanece disponível. O menu principal fica menor e à esquerda quando o navegador ou launcher abre; ao fechar, volta ao tamanho anterior. As posições iniciais das janelas são reorganizadas na abertura e na recentralização.
 
-## Como testar
-
-- Entre no VR e escolha NAVEGADOR. O menu principal permanece aberto à esquerda e o navegador aparece em painel próprio. Feche o navegador pelo botão FECHAR na sua barra ou FECHAR WEB no menu. Ao reabrir, a página anterior permanece disponível enquanto o WebView estiver vivo.
-- Toque na barra de endereço ou no botão Teclado. O teclado aparece abaixo em uma superfície curva própria, sem reduzir ou cobrir a página na posição inicial. Selecione um campo do site antes de usar o teclado para texto do site. Pinça numa tecla; solte para digitar novamente. ABC/123 alterna símbolos. Fechar oculta só o teclado.
-- Distâncias padrão: menu 3,20 m, navegador 3,40 m, teclado 2,80 m. Larguras: 1,85 m, 2,40 m e 2,40 m. Curvaturas: 45°, 45° e 25°. Todas ajustáveis em calibração (duplo toque fora do headset); os controles −/+ dist. no cabeçalho mudam só a janela correspondente.
-- Mova cada janela segurando a pinça na área livre da barra superior. Duas pinças na área livre do mesmo painel redimensionam só aquele painel. Não use a área de conteúdo web ou as teclas para iniciar redimensionamento. Pinça e arrasto no conteúdo web continuam rolando a página.
-- Recentralizar no menu restaura as posições de todos os painéis em relação à cabeça, sem mudar seus tamanhos ou distâncias. Para alcançar a janela lateral, vire levemente a cabeça. A renderização usa ordenação por distância do centro da janela, e a seleção segue a mesma ordem quando há sobreposição; não é um compositor 3D com teste de profundidade por pixel.
-- A captura do WebView continua limitada a cerca de 12 FPS. Duas texturas a mais são desenhadas no ambiente; fluidez e conforto precisam de teste no telefone. As posições e ajustes são da sessão atual (não há novo sistema de persistência). Campos web complexos, vídeo DRM e logins externos permanecem limitados pelo WebView. Não use enquanto se desloca.
-
-## Validação local
-
-Testes Java de geometria, projeção, endereços e regras de atualização passaram; 4.995 novos testes ponto/raio e ausência de sobreposição na configuração padrão, mais 6.075 inversões anteriores. Sintaxe dos fontes Java analisada pelo compilador. Não foi feita compilação Android local nem teste em aparelho.
-
-## Enviar atualização (Windows)
-
-Se não estiver no GitHub, extraia o ZIP de atualização e execute na pasta extraída `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Enviar-Atualizacao.ps1`. Requer Git for Windows. O script clona main, copia só os arquivos modificados, mostra as mudanças e pede confirmação antes de um único push não forçado. Não precisa enviar cada pasta no site. Se fizer manualmente, mantenha os caminhos no ZIP. A compilação automática em push gera APK debug para teste; o workflow oficial não mudou.
-
-## Assinatura permanente (somente uma vez)
-
-O acesso de chat não permite criar GitHub Secrets; configure no seu PC. A chave nunca deve ser enviada por chat nem ao repositório público. Não gere outra se já possuir uma chave permanente.
-
-1. Instale GitHub CLI e JDK 17 se ainda não tiver: `winget install --id GitHub.cli -e` e `winget install --id EclipseAdoptium.Temurin.17.JDK -e`. Reabra PowerShell. Na pasta extraída execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Configurar-Assinatura.ps1`. O script pede login/confirmacao, verifica se os secrets existem, gera chave local PKCS12 e senha aleatória (se necessário) e cadastra `VRLAB_KEYSTORE_BASE64` e `VRLAB_KEY_PASSWORD` via entrada privada da CLI. Se ambos já existirem, não sobrescreve nada; se apenas um existir, para por segurança. Se preferir, use `Criar-Assinatura.ps1` e configure os dois secrets manualmente em https://github.com/Churrus/VR-Lab/settings/secrets/actions.
-2. Faça backup privado da pasta `%USERPROFILE%\VRLab-assinatura-privada` (chave e senha). Não publique nem perca a chave. O .gitignore não impede envio manual pelo navegador; não arraste a pasta privada para o GitHub.
-3. Após a compilação debug da V0.3.1 terminar verde, abra https://github.com/Churrus/VR-Lab/actions, selecione Compilar VR Lab APK, clique Run workflow, escolha main e marque publish. O workflow assina e verifica o APK e publica `VR-Lab.apk` e `update.json` no GitHub Releases.
-4. Baixe a versão OFICIAL em https://github.com/Churrus/VR-Lab/releases/latest. Desinstale a versão debug se a assinatura for diferente (isso apaga os dados locais), e instale a oficial. Não use o APK debug como base de atualização oficial. Não desative o Play Protect.
-5. Atualizações futuras: mantenha chave e applicationId, aumente versionCode/versionName, valide debug e execute publish. O app verifica Releases públicos, confere versão, SHA-256, pacote e certificado. No menu ATUALIZAÇÕES, confirme o download/instalação quando disponível. Não existe instalação silenciosa. A V0.3.1 oficial é a primeira instalação permanente se nenhuma release anterior tiver sido publicada. Para testar o atualizador, será preciso publicar uma versão posterior com a mesma chave.
-
-## Testes locais (JDK)
+## Atualizar
+Extraia o ZIP de atualização e execute no PowerShell, na pasta extraída:
 
 ```
-javac -encoding UTF-8 -d out app/src/main/java/br/com/vrlab/{Config,Math3,PanelGeometry,UpdateRules,BrowserRules}.java tests/{Math3Test,PanelGeometryTest,UpdateRulesTest,BrowserRulesTest,WindowLayoutTest}.java
-java -ea -cp out br.com.vrlab.Math3Test
-java -ea -cp out br.com.vrlab.PanelGeometryTest
-java -ea -cp out br.com.vrlab.UpdateRulesTest
-java -ea -cp out br.com.vrlab.BrowserRulesTest
-java -ea -cp out br.com.vrlab.WindowLayoutTest
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Enviar-Atualizacao.ps1
 ```
+Digite SIM quando solicitado. O script clona main, verifica versão, copia os arquivos da atualização e faz um push sem forçar. Depois abra https://github.com/Churrus/VR-Lab/actions e baixe o artefato da compilação nova. A assinatura permanente continua opcional para testes debug. Se a assinatura não for compatível com a instalação anterior, desinstale (dados locais serão apagados) e instale a nova. Não desative proteções do Android.
 
-O SDK Android não está disponível no ambiente local de criação. A compilação real pelo GitHub e teste em aparelho são necessários; os testes matemáticos/Java não comprovam renderização do WebView ou desempenho. Não há assinatura privada neste projeto.
+## Preparar Shizuku (sem PC)
+Instale o Shizuku oficial (https://shizuku.rikka.app/). No Android 11+, ative opções do desenvolvedor e depuração sem fio, faça o pareamento pelo próprio Shizuku e inicie o serviço. Abra VR Lab, escolha APLICATIVOS, selecione um app e autorize a solicitação do Shizuku fora do headset. Selecione o app novamente após autorizar. Este protótipo aceita apenas Shizuku 13+ no modo ADB (UID shell), não root. A autorização pode ser revogada no Shizuku.
+
+## Testar
+- Abra navegador: observe se o menu compacto não cobre a página. Feche e confirme que o menu retorna ao tamanho anterior.
+- No menu, escolha APLICATIVOS. Navegue pelas páginas de ícones reais. Selecione primeiro um app simples, como Calculadora. Observe a mensagem de status e se o app aparece na janela. Não escolha aplicativos sensíveis para o primeiro teste.
+- Pinça e solte: toque. Pinça, arraste e solte: gesto de rolagem enviado ao Android. VOLTAR envia Back à tela virtual; Apps volta à lista; FECHAR libera a tela. Teclado abre o painel independente; experimente letras ASCII, espaços, apagar e Enter. A entrada é serial, um comando por vez; caracteres Unicode e alguns símbolos não são suportados. Os apps Android são controlados apenas na tela virtual e não há espelhamento da tela física.
+- A janela externa reutiliza o lugar do navegador e não fica simultaneamente aberta com ele nesta fase. Apenas um app externo ativo. A captura é limitada a cerca de 12 FPS. Ao sair do VR, a tela virtual é liberada (o Android pode finalizar ou mover a tarefa para a tela física, conforme o sistema). Não há garantia de preservar estado ou foco. O aplicativo não força o encerramento de outros apps.
+- Displays públicos OWN_CONTENT_ONLY são solicitados pela aplicação; Shizuku é usado para abrir uma activity e encaminhar somente comandos de toque/gesto/tecla no display selecionado, sem comandos arbitrários. Há limitações por Android/OEM, especialmente atividades não redimensionáveis, telas protegidas/DRM, teclado do sistema e apps que não abrem em display secundário. Caso o app fique preto, não tente burlar proteções. Teste outro app e envie a mensagem de status.
+- A depuração sem fio pode precisar ser reativada após reiniciar o celular. Não use o VR enquanto se desloca.
+
+## Validação
+Testes Java puros de geometria, projeção, regras de navegador/atualização e posição inicial do menu. Não há SDK Android local; compilação Gradle, integração Shizuku, captura, eventos e conforto real ainda precisam de validação no GitHub/aparelho. Não há chave privada no projeto.

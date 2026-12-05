@@ -8,7 +8,7 @@ import java.util.Locale;
 
 final class VRView extends View {
     private final MainActivity activity; private final Config config; private final Tracking tracking;
-    private final BrowserPanel browser; private int webHand=-1;
+    private final BrowserPanel browser; private final AndroidPanel apps; private boolean appsOpen; private int webHand=-1;
     private boolean browserOpen; private int dragWindow=-1, resizeWindow=-1;
     private float savedMenuX,savedMenuY;
     private static final int MENU=0, WEB=1, KEYBOARD=2;
@@ -24,20 +24,24 @@ final class VRView extends View {
     private final int[][] bones={{0,1},{1,2},{2,3},{3,4},{0,5},{5,6},{6,7},{7,8},{5,9},{9,10},{10,11},{11,12},{9,13},{13,14},{14,15},{15,16},{13,17},{17,18},{18,19},{19,20},{17,0}};
     private final RectF[] buttons={new RectF(40,290,310,378),new RectF(345,290,615,378),new RectF(650,290,920,378),new RectF(40,398,310,486),new RectF(345,398,615,486),new RectF(650,398,920,486),new RectF(690,495,930,535),new RectF(40,495,245,535)};
     private final RectF dragBar=new RectF(28,16,932,94);
-    private final String[][] labels={{"AJUSTES VR","TESTE DE MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","MÉTRICAS"},{"- CURVATURA","+ CURVATURA","PLANO / CURVO","- TAMANHO","+ TAMANHO","VOLTAR"},{"TESTAR PINÇA","MOSTRAR MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","VOLTAR"}};
+    private final String[][] labels={{"AJUSTES VR","TESTE DE MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","APLICATIVOS"},{"- CURVATURA","+ CURVATURA","PLANO / CURVO","- TAMANHO","+ TAMANHO","VOLTAR"},{"TESTAR PINÇA","MOSTRAR MÃOS","RECENTRALIZAR","- DISTÂNCIA","+ DISTÂNCIA","VOLTAR"}};
     private int page=0,dragId=-1; private boolean resizing=false; private float dragX,dragY,startSpan,startWidth;
     private long lastDraw,lastPanel,lastTap,lastInteractionFrame; private float fps; private int clicks,hover=-1; private long flash;
     private float halfW,halfH,focal,eye,shift;private float[] view=Math3.identity();
-    VRView(MainActivity a,Config c,Tracking t){super(a);activity=a;config=c;tracking=t;browser=new BrowserPanel(a);setFocusable(true);}
-    void pauseBrowser(){browser.suspend();resetGestures();}
+    VRView(MainActivity a,Config c,Tracking t){super(a);activity=a;config=c;tracking=t;browser=new BrowserPanel(a);apps=new AndroidPanel(a);setFocusable(true);}
+    void pauseBrowser(){browser.suspend();if(apps.active())apps.release();resetGestures();}
     void resumeBrowser(){if(browserOpen)browser.resume();}
-    void closeBrowser(){browser.close();}
-    boolean exitBrowser(){if(!browserOpen)return false;browser.hide();browserOpen=false;config.panelX=savedMenuX;config.panelY=savedMenuY;resetGestures();lastPanel=0;return true;}
-    private void openBrowser(){if(browserOpen){exitBrowser();return;}savedMenuX=config.panelX;savedMenuY=config.panelY;config.panelX=-1.78f*config.distance/3.2f;config.panelY=.22f;browserOpen=true;resetGestures();browser.open();lastPanel=0;}
-    private void cancelWeb(){browser.cancel();webHand=-1;}
+    void closeBrowser(){apps.close();browser.close();}
+    boolean exitBrowser(){if(!browserOpen&&!appsOpen)return false;browser.hide();apps.hide();browserOpen=false;appsOpen=false;config.panelX=savedMenuX;config.panelY=savedMenuY;resetGestures();lastPanel=0;return true;}
+    private boolean contentOpen(){return browserOpen||appsOpen;}
+    private boolean keyboardOpen(){return appsOpen?apps.keyboardVisible():browserOpen&&browser.keyboardVisible();}
+    private void positionMenu(){config.panelX=-1.62f*config.distance/3.2f;config.panelY=.22f;config.browserX=.55f*config.browserDistance/3.4f;config.browserY=.48f*config.browserDistance/3.4f;config.keyboardX=.4f*config.keyboardDistance/2.8f;config.keyboardY=-.65f*config.keyboardDistance/2.8f;}
+    private void openBrowser(){if(browserOpen){exitBrowser();return;}if(appsOpen)exitBrowser();savedMenuX=config.panelX;savedMenuY=config.panelY;positionMenu();browserOpen=true;resetGestures();browser.open();lastPanel=0;}
+    private void openApps(){if(appsOpen){exitBrowser();return;}if(browserOpen)exitBrowser();savedMenuX=config.panelX;savedMenuY=config.panelY;positionMenu();appsOpen=true;resetGestures();apps.open();lastPanel=0;}
+    private void cancelWeb(){browser.cancel();apps.cancel();webHand=-1;}
     void resetGestures(){cancelWeb();wasPinch[0]=wasPinch[1]=true;dragId=-1;dragWindow=-1;resizeWindow=-1;resizing=false;lastInteractionFrame=tracking.latest.time;}
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);long now=SystemClock.uptimeMillis();if(lastDraw>0){float instant=1000f/Math.max(1,now-lastDraw);fps=fps==0?instant:.94f*fps+.06f*instant;}lastDraw=now;
-        view=activity.viewRotation();Tracking.Frame frame=tracking.latest;boolean fresh=now-frame.time<250;if(hasWindowFocus())processGestures(frame,fresh,now);else resetGestures();if(now-lastPanel>85){updatePanel(frame,fresh,now);if(browserOpen){updateWebPanel();if(browser.keyboardVisible())browser.drawKeyboard(keyCanvas,config.keyboardDistance,config.keyboardCurve);}lastPanel=now;}
+        view=activity.viewRotation();Tracking.Frame frame=tracking.latest;boolean fresh=now-frame.time<250;if(hasWindowFocus())processGestures(frame,fresh,now);else resetGestures();if(now-lastPanel>85){updatePanel(frame,fresh,now);if(contentOpen()){updateWebPanel();if(keyboardOpen())browser.drawKeyboard(keyCanvas,config.keyboardDistance,config.keyboardCurve);}lastPanel=now;}
         int count=config.stereo?2:1;int w=getWidth()/count,h=getHeight();if(w<=0||h<=0)return;
         for(int i=0;i<count;i++){canvas.save();canvas.translate(i*w,0);canvas.clipRect(0,0,w,h);halfW=w/2f;halfH=h/2f;focal=(float)(halfH/Math.tan(Math.toRadians(config.fov/2)));eye=count==2?(i==0?-1:1)*config.ipd/2000f:0;shift=count==2?(i==0?-1:1)*config.lensShift*halfW:0;
             canvas.drawColor(Color.rgb(15,24,38));drawRoom(canvas);drawWindows(canvas);if(fresh)drawHands(canvas,frame,now);canvas.restore();}
@@ -60,20 +64,20 @@ final class VRView extends View {
         text(c,page==2?tracking.status+"  •  mãos: "+(fresh?frame.hands.length:0)+"  •  pinças: "+clicks:"Pinça na barra: mover  •  Duas pinças: redimensionar",40,240,25,Color.WHITE,false);
         text(c,"Duplo toque na tela: calibração das lentes",40,270,20,0xffb1c6d8,false);
         for(int i=0;i<buttons.length;i++){RectF r=buttons[i];if(i==7&&page!=0)continue;String label=i==6?"ATUALIZAÇÕES":i==7?(browserOpen?"FECHAR WEB":"NAVEGADOR"):labels[page][i];paint.setColor(page==2&&i==0&&now<flash?0xff247f64:i==hover?0xff39769a:0xff30475e);c.drawRoundRect(r,12,12,paint);paint.setTextSize(i>=6?18:24);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float x=r.centerX()-paint.measureText(label)/2;text(c,label,x,r.centerY()+(i>=6?6:9),i>=6?18:24,Color.WHITE,true);}
-        text(c,"V0.3.1  •  "+activity.updateStatus(),page==0?258:40,522,18,0xffb1c6d8,false);
+        text(c,"V0.4.0  •  "+activity.updateStatus(),page==0?258:40,522,18,0xffb1c6d8,false);
     }
     private void text(Canvas c,String s,float x,float y,float size,int color,boolean bold){paint.setColor(color);paint.setTextSize(size);paint.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));c.drawText(s,x,y,paint);}
     private void headerButton(Canvas c,float x,float w,String label){paint.setColor(0xff30475e);c.drawRoundRect(x,20,x+w,84,8,8,paint);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));paint.setTextSize(23);text(c,label,x+(w-paint.measureText(label))/2,61,23,Color.WHITE,true);}
-    private void updateWebPanel(){Canvas c=webCanvas;c.drawColor(0xff192638);paint.setColor(0xff23384e);c.drawRect(0,0,960,98,paint);text(c,"NAVEGADOR",28,60,36,Color.WHITE,true);text(c,String.format(Locale.US,"%.2f m  •  MOVER",config.browserDistance),315,60,23,0xffb1cde0,false);headerButton(c,600,104,"− dist.");headerButton(c,710,104,"+ dist.");headerButton(c,820,128,"FECHAR");browser.draw(c);}
-    private boolean visible(int w){return w==MENU||browserOpen&&(w==WEB||browser.keyboardVisible());}
-    private float width(int w){return w==MENU?config.width:w==WEB?config.browserWidth:config.keyboardWidth;}
+    private void updateWebPanel(){Canvas c=webCanvas;c.drawColor(0xff192638);paint.setColor(0xff23384e);c.drawRect(0,0,960,98,paint);text(c,appsOpen?"APPS ANDROID":"NAVEGADOR",28,60,36,Color.WHITE,true);text(c,String.format(Locale.US,"%.2f m  •  MOVER",config.browserDistance),315,60,23,0xffb1cde0,false);headerButton(c,600,104,"− dist.");headerButton(c,710,104,"+ dist.");headerButton(c,820,128,"FECHAR");if(appsOpen)apps.draw(c);else browser.draw(c);}
+    private boolean visible(int w){return w==MENU||contentOpen()&&(w==WEB||keyboardOpen());}
+    private float width(int w){return w==MENU?(contentOpen()?Math.min(config.width,1.25f):config.width):w==WEB?config.browserWidth:config.keyboardWidth;}
     private float depth(int w){return w==MENU?config.distance:w==WEB?config.browserDistance:config.keyboardDistance;}
     private float cx(int w){return w==MENU?config.panelX:w==WEB?config.browserX:config.keyboardX;}
     private float cy(int w){return w==MENU?config.panelY:w==WEB?config.browserY:config.keyboardY;}
     private float curve(int w){return w==MENU?config.curvature:w==WEB?config.browserCurve:config.keyboardCurve;}
     private int height(int w){return w==KEYBOARD?BrowserPanel.KEY_H:540;}
     private float aspect(int w){return height(w)/960f;}
-    private void setWidth(int w,float x){x=Math3.clamp(x,w==MENU?.7f:1f,w==MENU?3f:3.4f);if(w==MENU)config.width=x;else if(w==WEB)config.browserWidth=x;else config.keyboardWidth=x;}
+    private void setWidth(int w,float x){x=Math3.clamp(x,w==MENU?.7f:1f,w==MENU?3f:3.4f);if(w==MENU)config.width=contentOpen()?Math.min(x,1.25f):x;else if(w==WEB)config.browserWidth=x;else config.keyboardWidth=x;}
     private void move(int w,float x,float y){float d=depth(w);x=Math3.clamp(x,-d*.9f,d*.9f);y=Math3.clamp(y,-d*.6f,d*.6f);if(w==MENU){config.panelX=x;config.panelY=y;}else if(w==WEB){config.browserX=x;config.browserY=y;}else{config.keyboardX=x;config.keyboardY=y;}}
     private void distance(int w,float delta){float d=depth(w);float next=Math3.clamp(d+delta,w==MENU?1f:1.5f,w==MENU?10f:w==WEB?8f:6f);float x=cx(w)*next/d,y=cy(w)*next/d;if(w==MENU)config.distance=next;else if(w==WEB)config.browserDistance=next;else config.keyboardDistance=next;move(w,x,y);lastPanel=0;}
     private float[] panelPoint(int w,float u,float v){return PanelGeometry.point(u,v,width(w),depth(w),cx(w),cy(w),curve(w),aspect(w));}
@@ -88,13 +92,13 @@ final class VRView extends View {
     // Monocular depth is approximate: infer wrist distance from apparent palm size.
     private float[] handPoint(Tracking.Hand h,int i,Tracking.Frame frame,long now){float[] p=landmark(h,i,frame,now),r=ray(p[0],p[1],frame.aspect);float[] a=h.points[0],b=h.points[9];float span=(float)Math.hypot(a[0]-b[0],(a[1]-b[1])/frame.aspect);float t=(float)Math.tan(Math.toRadians(config.cameraFov/2));float depth=Math3.clamp(.085f/Math.max(.03f,span*2*t),.25f,1.2f);float d=Math3.clamp(depth+(p[2]-a[2])*depth*1.2f,.18f,1.5f);return new float[]{r[0]*d,r[1]*d,-d};}
     private float[] direction(Tracking.Hand h,Tracking.Frame frame,long now){float[] p=landmark(h,8,frame,now),r=ray(p[0],p[1],frame.aspect);return Math3.vec(Math3.transpose(view),r[0],r[1],r[2]);}
-    void center(){activity.recenter();savedMenuX=0;savedMenuY=.05f;config.panelX=browserOpen?-1.78f*config.distance/3.2f:0;config.panelY=browserOpen?.22f:.05f;config.browserX=.55f*config.browserDistance/3.4f;config.browserY=.48f*config.browserDistance/3.4f;config.keyboardX=.4f*config.keyboardDistance/2.8f;config.keyboardY=-.65f*config.keyboardDistance/2.8f;resetGestures();lastPanel=0;}
-    private void action(int target,long now){if(target==7&&page==0){openBrowser();return;}if(target==6){activity.openUpdates();lastPanel=0;return;}if(page==0){switch(target){case 0:page=1;break;case 1:page=2;break;case 2:center();break;case 3:distance(MENU,-.25f);break;case 4:distance(MENU,.25f);break;case 5:config.metrics=!config.metrics;break;}}else if(page==1){switch(target){case 0:config.curvature=Math3.clamp(config.curvature-10,0,100);break;case 1:config.curvature=Math3.clamp(config.curvature+10,0,100);break;case 2:config.curvature=config.curvature>0?0:45;break;case 3:config.width=Math3.clamp(config.width-.15f,.7f,3);break;case 4:config.width=Math3.clamp(config.width+.15f,.7f,3);break;case 5:page=0;break;}}else{switch(target){case 0:clicks++;flash=now+350;break;case 1:config.showHands=!config.showHands;break;case 2:center();break;case 3:distance(MENU,-.25f);break;case 4:distance(MENU,.25f);break;case 5:page=0;break;}}lastPanel=0;}
+    void center(){activity.recenter();savedMenuX=0;savedMenuY=.05f;config.panelX=contentOpen()?-1.62f*config.distance/3.2f:0;config.panelY=contentOpen()?.22f:.05f;config.browserX=.55f*config.browserDistance/3.4f;config.browserY=.48f*config.browserDistance/3.4f;config.keyboardX=.4f*config.keyboardDistance/2.8f;config.keyboardY=-.65f*config.keyboardDistance/2.8f;resetGestures();lastPanel=0;}
+    private void action(int target,long now){if(target==7&&page==0){openBrowser();return;}if(target==6){activity.openUpdates();lastPanel=0;return;}if(page==0){switch(target){case 0:page=1;break;case 1:page=2;break;case 2:center();break;case 3:distance(MENU,-.25f);break;case 4:distance(MENU,.25f);break;case 5:openApps();break;}}else if(page==1){switch(target){case 0:config.curvature=Math3.clamp(config.curvature-10,0,100);break;case 1:config.curvature=Math3.clamp(config.curvature+10,0,100);break;case 2:config.curvature=config.curvature>0?0:45;break;case 3:config.width=Math3.clamp(config.width-.15f,.7f,3);break;case 4:config.width=Math3.clamp(config.width+.15f,.7f,3);break;case 5:page=0;break;}}else{switch(target){case 0:clicks++;flash=now+350;break;case 1:config.showHands=!config.showHands;break;case 2:center();break;case 3:distance(MENU,-.25f);break;case 4:distance(MENU,.25f);break;case 5:page=0;break;}}lastPanel=0;}
     private int target(Hit h){if(h==null)return NONE;float x=h.x,y=h.y;if(h.window==MENU){for(int i=0;i<buttons.length;i++){if(i==7&&page!=0)continue;if(buttons[i].contains(x,y))return i;}return dragBar.contains(x,y)?DRAG:NONE;}
-        if(h.window==WEB){if(y>=20&&y<=84){if(x>=820&&x<=948)return CLOSE_WEB;if(x>=710&&x<=814)return FAR_WEB;if(x>=600&&x<=704)return NEAR_WEB;}if(y<98)return DRAG;if(browser.chrome(x,y))return WEB_CHROME;if(browser.content(x,y))return WEB_CONTENT;return NONE;}
-        if(y<56){if(y>=7&&y<=49){if(x>=842&&x<=952)return CLOSE_KEY;if(x>=746&&x<=836)return FAR_KEY;if(x>=650&&x<=740)return NEAR_KEY;}return DRAG;}return browser.keyArea(x,y)?KEY:NONE;
+        if(h.window==WEB){if(y>=20&&y<=84){if(x>=820&&x<=948)return CLOSE_WEB;if(x>=710&&x<=814)return FAR_WEB;if(x>=600&&x<=704)return NEAR_WEB;}if(y<98)return DRAG;if(appsOpen){if(apps.content(x,y))return WEB_CONTENT;return WEB_CHROME;}if(browser.chrome(x,y))return WEB_CHROME;if(browser.content(x,y))return WEB_CONTENT;return NONE;}
+        if(y<56){if(y>=7&&y<=49){if(x>=842&&x<=952)return CLOSE_KEY;if(x>=746&&x<=836)return FAR_KEY;if(x>=650&&x<=740)return NEAR_KEY;}return DRAG;}return (appsOpen?browser.externalKeyArea(x,y):browser.keyArea(x,y))?KEY:NONE;
     }
-    private void activate(Hit h,int target,long now){if(h.window==MENU){action(target,now);return;}switch(target){case WEB_CHROME:browser.click(h.x,h.y);break;case CLOSE_WEB:exitBrowser();break;case NEAR_WEB:distance(WEB,-.25f);break;case FAR_WEB:distance(WEB,.25f);break;case KEY:browser.keyboardClick(h.x,h.y);break;case CLOSE_KEY:browser.closeKeyboard();break;case NEAR_KEY:distance(KEYBOARD,-.25f);break;case FAR_KEY:distance(KEYBOARD,.25f);break;default:break;}lastPanel=0;}
+    private void activate(Hit h,int target,long now){if(h.window==MENU){action(target,now);return;}switch(target){case WEB_CHROME:if(appsOpen)apps.click(h.x,h.y);else browser.click(h.x,h.y);break;case CLOSE_WEB:exitBrowser();break;case NEAR_WEB:distance(WEB,-.25f);break;case FAR_WEB:distance(WEB,.25f);break;case KEY:if(appsOpen)browser.externalKeyboardClick(h.x,h.y,apps::key);else browser.keyboardClick(h.x,h.y);break;case CLOSE_KEY:if(appsOpen)apps.closeKeyboard();else browser.closeKeyboard();break;case NEAR_KEY:distance(KEYBOARD,-.25f);break;case FAR_KEY:distance(KEYBOARD,.25f);break;default:break;}lastPanel=0;}
     private void processGestures(Tracking.Frame f,boolean fresh,long now){
         hover=-1;if(!fresh){cancelWeb();dragId=-1;dragWindow=-1;resizeWindow=-1;resizing=false;wasPinch[0]=wasPinch[1]=true;return;}
         Tracking.Hand[] byId=new Tracking.Hand[2];float[][] dirs=new float[2][];Hit[] hits=new Hit[2];int[] targets={NONE,NONE};
@@ -104,14 +108,14 @@ final class VRView extends View {
         if(resizing&&!both){resizing=false;resizeWindow=-1;dragId=-1;dragWindow=-1;syncPinches(byId);return;}
         int shared=hits[0]!=null&&hits[1]!=null&&hits[0].window==hits[1].window?hits[0].window:-1;
         // Two hands on the same window. Never hijack two keyboard key clicks or a web scroll.
-        boolean eligible=shared>=0&&(targets[0]==DRAG||targets[0]==NONE)&&(targets[1]==DRAG||targets[1]==NONE);
+        boolean eligible=shared>=0&&!(shared==MENU&&contentOpen())&&(targets[0]==DRAG||targets[0]==NONE)&&(targets[1]==DRAG||targets[1]==NONE);
         int resizeCandidate=resizing?resizeWindow:dragId>=0&&shared==dragWindow&&eligible?dragWindow:eligible?shared:-1;
         if(both&&webHand<0&&resizeCandidate>=0&&(resizing||!wasPinch[0]||!wasPinch[1])){
             float[] a=PanelGeometry.plane(dirs[0],depth(resizeCandidate)),b=PanelGeometry.plane(dirs[1],depth(resizeCandidate));
             if(a!=null&&b!=null){float span=(float)Math.hypot(a[0]-b[0],a[1]-b[1]);if(!resizing&&span>.10f){resizing=true;resizeWindow=resizeCandidate;startSpan=span;startWidth=width(resizeWindow);dragId=-1;dragWindow=-1;}if(resizing){setWidth(resizeWindow,startWidth*span/startSpan);lastPanel=0;}}
-        }else if(webHand>=0){int i=webHand;if(byId[i]==null)cancelWeb();else if(!byId[i].pinch){browser.up();webHand=-1;}else if(hits[i]==null||hits[i].window!=WEB)cancelWeb();else browser.move(hits[i].x,hits[i].y);
+        }else if(webHand>=0){int i=webHand;if(byId[i]==null)cancelWeb();else if(!byId[i].pinch){if(appsOpen)apps.up();else browser.up();webHand=-1;}else if(hits[i]==null||hits[i].window!=WEB)cancelWeb();else if(appsOpen)apps.move(hits[i].x,hits[i].y);else browser.move(hits[i].x,hits[i].y);
         }else if(dragId>=0){int i=dragId;float[] plane=dirs[i]==null?null:PanelGeometry.plane(dirs[i],depth(dragWindow));if(byId[i]==null||!byId[i].pinch||plane==null){dragId=-1;dragWindow=-1;}else move(dragWindow,plane[0]+dragX,plane[1]+dragY);
-        }else{for(int i=0;i<2;i++){Tracking.Hand h=byId[i];Hit hit=hits[i];if(h==null||hit==null||!h.pinch||wasPinch[i])continue;int t=targets[i];if(t>=0){activate(hit,t,now);break;}if(t==WEB_CONTENT){browser.down(hit.x,hit.y);webHand=i;break;}if(t==DRAG){float[] plane=PanelGeometry.plane(dirs[i],depth(hit.window));if(plane!=null){dragId=i;dragWindow=hit.window;dragX=cx(dragWindow)-plane[0];dragY=cy(dragWindow)-plane[1];lastPanel=0;break;}}}}
+        }else{for(int i=0;i<2;i++){Tracking.Hand h=byId[i];Hit hit=hits[i];if(h==null||hit==null||!h.pinch||wasPinch[i])continue;int t=targets[i];if(t>=0){activate(hit,t,now);break;}if(t==WEB_CONTENT){if(appsOpen)apps.down(hit.x,hit.y);else browser.down(hit.x,hit.y);webHand=i;break;}if(t==DRAG){float[] plane=PanelGeometry.plane(dirs[i],depth(hit.window));if(plane!=null){dragId=i;dragWindow=hit.window;dragX=cx(dragWindow)-plane[0];dragY=cy(dragWindow)-plane[1];lastPanel=0;break;}}}}
         syncPinches(byId);
     }
     private void syncPinches(Tracking.Hand[] byId){for(int i=0;i<2;i++)wasPinch[i]=byId[i]==null||byId[i].pinch;}
