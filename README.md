@@ -45,3 +45,11 @@ Base: V0.7.0. A janela Android normal continua disponível. Abra o Minecraft pel
 - O serviço de usuário Shizuku passa à versão 8; caso haja problemas de conexão, feche o VR Lab e reinicie o Shizuku. A liberação dos dedos ao pausar/sair é solicitada ao serviço; há um watchdog de 750 ms para comandos interrompidos. A assinatura permanente continua pendente.
 
 Validação local: todos os 10 programas de teste Java existentes/novos passaram; GameRulesTest inclui 75.887 verificações de orientação, mapeamento e validação dos parâmetros. Sintaxe Java verificada com JavacTask.parse. Não houve compilação Android (SDK ausente) ou teste físico do Minecraft. O método interno de injeção e a compatibilidade do controle Bluetooth ainda precisam ser confirmados no aparelho.
+
+## V0.8.1 — Gaming Input Fix
+
+Base V0.8.0 (48f2078a3038e381f0d038001b8bb81bb898c6f5). O cursor Gaming passa a cobrir toda a tela a partir da zona central da câmera, independente do FOV óptico. Menus locais não enviam frames de toque ao serviço. TOQUE LIVRE mostra a imagem completa numa área sem sobreposição com CONTROLES e usa o mesmo comando de toque simples do modo janela. JOGAR ativa a orientação e multitouch experimental; pausar cancela os ponteiros contínuos. Toque físico na tela (fora do headset) também aciona o menu local ou TOQUE LIVRE. O círculo verde confirma seleção local; o status OK indica retorno do comando Android, não garante resposta do jogo.
+
+Teste: abra Minecraft no launcher, JOGOS, selecione TOQUE LIVRE, clique numa opção do Minecraft e volte em CONTROLES. Selecione JOGAR após entrar num mundo. Se a câmera não funcionar, informe o status exibido. Teste sentado. A compilação Android e validação do Shizuku no aparelho continuam pendentes.
+
+Validação V0.8.1: dez programas de testes Java locais passaram; GameRulesTest totaliza 91.259 verificações (15.372 novas). Sintaxe Java analisada. Não é APK compilado.

@@ -15,6 +15,12 @@ final class GameRules {
         return new float[]{clamp(yaw*sx,-55,55),clamp(-pitch*sy*(invert?-1:1),-45,45)};
     }
     static float[] imageRect(float w,float h,boolean fill){float s=fill?Math.max(w/W,h/H):Math.min(w/W,h/H);float dw=W*s,dh=H*s;return new float[]{(w-dw)/2,(h-dh)/2,dw,dh};}
+    // A visible 2D cursor maps the central 84% of the camera to the whole eye viewport.
+    // Unlike physical rays, this makes every menu option reachable even with a narrow camera FOV.
+    static float[] cursor(float x,float y,float offsetX,float offsetY,float w,float h){
+        return new float[]{clamp((x+offsetX-.08f)/.84f,0,1)*w,clamp((y+offsetY-.08f)/.84f,0,1)*h};
+    }
+    static float[] menuImageRect(float w,float h){float[] r=imageRect(w*.96f,h*.62f,false);r[0]+=w*.02f;r[1]+=h*.36f;return r;}
     static float[] map(float x,float y,float[] r){return new float[]{(x-r[0])/r[2]*W,(y-r[1])/r[3]*H};}
     static boolean valid(float[] s){if(s==null||s.length!=N)return false;for(float v:s)if(!Float.isFinite(v))return false;
         return Math.abs(s[DX])<=55&&Math.abs(s[DY])<=45&&flag(s[LOOK])&&flag(s[MOVE])&&flag(s[ACTION])&&Math.abs(s[MX])<=1&&Math.abs(s[MY])<=1&&s[AX]>=0&&s[AX]<W&&s[AY]>=0&&s[AY]<H&&s[LX]>=.25f&&s[LX]<=.85f&&s[LY]>=.15f&&s[LY]<=.75f&&s[JX]>=.07f&&s[JX]<=.45f&&s[JY]>=.35f&&s[JY]<=.88f;}
