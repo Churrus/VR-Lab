@@ -74,3 +74,10 @@ Validação: 11 programas Java locais passaram, incluindo HeadControlTest (76.14
 - Gesto de duas pinças abre o menu apenas durante o jogo, com soltura observada antes de rearmar e espera de 500 ms após transição. Para fechar, use JOGAR.
 - Zoom, sensibilidade, perfis e método de orientação preservados.
 - Base 0.8.2; APK e compatibilidade real do mouse exigem validação no Android.
+
+## V0.8.4 — cliques no modo Gaming
+- Pinça direta sobre a imagem durante JOGAR, sem alternar para TOQUE LIVRE.
+- BOTÕES ON/OFF controla os botões virtuais, não os cliques diretos.
+- Cliques usam a rota de toque simples, cancelam os ponteiros contínuos primeiro e têm prioridade sobre a câmera. A orientação é retomada após a conclusão, sem acumular movimento durante o clique.
+- Modo TOQUE continua sujeito à interpretação de arrastes pelo jogo; mouse relativo permanece experimental.
+- Teste em Android pendente.

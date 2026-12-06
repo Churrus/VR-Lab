@@ -52,9 +52,10 @@ final class AndroidPanel {
     // Cancel continuous pointers before switching to shell taps. A serial executor orders the operations.
     void pauseGameInput(){if(!gameCapture)return;gameEpoch++;gameBusy=false;gameStatus="Aguardando comandos";int id=displayId,g=generation;IAppBridge b=bridge;
         if(b!=null&&id>0&&!worker.isShutdown())worker.execute(()->{if(g!=generation)return;try{b.gameCancel(id);}catch(Exception ignored){}});}
+    boolean gameInputBusy(){return gameBusy;}
     boolean gameTap(float x,float y){if(!gameCapture||gameBusy||!active()||bridge==null||!authorized())return false;
         int px=Math.max(0,Math.min(W-1,(int)x)),py=Math.max(0,Math.min(H-1,(int)y));int id=displayId,g=generation,e=gameEpoch;IAppBridge b=bridge;gameBusy=true;
-        worker.execute(()->{if(g!=generation||e!=gameEpoch)return;String result;try{result=b.gesture(id,px,py,px,py,0);}catch(Exception ex){result=ex.getClass().getSimpleName();}String r=result;a.runOnUiThread(()->{if(g==generation&&e==gameEpoch&&gameCapture){gameBusy=false;gameStatus=r;}});});return true;}
+        worker.execute(()->{if(g!=generation||e!=gameEpoch)return;String result;try{b.gameCancel(id);result=b.gesture(id,px,py,px,py,0);}catch(Exception ex){result=ex.getClass().getSimpleName();}String r=result;a.runOnUiThread(()->{if(g==generation&&e==gameEpoch&&gameCapture){gameBusy=false;gameStatus=r;}});});return true;}
     boolean gameFrame(float[] state){if(!gameCapture||gameBusy||!active()||bridge==null)return false;gameBusy=true;int id=displayId,g=generation,e=gameEpoch;IAppBridge b=bridge;float[] copy=state.clone();worker.execute(()->{if(g!=generation||e!=gameEpoch)return;String result;try{result=b.gameFrame(id,copy);}catch(Exception ex){result=ex.getClass().getSimpleName();}String r=result;a.runOnUiThread(()->{if(g==generation&&e==gameEpoch&&gameCapture){gameBusy=false;gameStatus=r;}});});return true;}
     boolean drawGame(Canvas c,RectF dest){synchronized(frameLock){if(frame==null)return false;p.setColor(Color.WHITE);p.setAlpha(255);c.drawBitmap(frame,null,dest,p);return true;}}
     boolean keyboardVisible(){return keyboard&&active();}

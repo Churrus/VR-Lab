@@ -13,7 +13,7 @@ final class GamingMode {
     private final MainActivity activity;private final AndroidPanel apps;private final Config config;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final boolean[] pinched={true,true};private final float[][] pointer=new float[2][];
-    private boolean active,menu=true,freeTouch,fill=false,invertX,invertY,blocked,mouse=true,gestures=true;private float zoom=1f,dead=.35f,smoothing=.20f;private int menuPage,actionKind;private final GameRules.HeadFilter head=new GameRules.HeadFilter();private float sensitivityX=5,sensitivityY=5,lookX=.62f,lookY=.45f,joyX=.15f,joyY=.73f;
+    private boolean active,menu=true,freeTouch,fill=false,invertX,invertY,blocked,mouse=true,gestures=true;private float zoom=1f,dead=.35f,smoothing=.20f;private int menuPage,actionKind;private final GameRules.HeadFilter head=new GameRules.HeadFilter();private final GameRules.DirectTap directTap=new GameRules.DirectTap();private float sensitivityX=5,sensitivityY=5,lookX=.62f,lookY=.45f,joyX=.15f,joyY=.73f;
     private float attackX=.88f,attackY=.62f,useX=.78f,useY=.78f,jumpX=.91f,jumpY=.85f;
     private int moveHand=-1,actionHand=-1;private float moveStartX,moveStartY,actionX,actionY;private float joyAxisX,joyAxisY;private int padAction;
     private float pendingX,pendingY;private long lastSent,lastFrame,bothSince;private final GameRules.MenuGuard menuGuard=new GameRules.MenuGuard();private final GameRules.InputFault inputFault=new GameRules.InputFault();private String pkg="",message="";
@@ -28,7 +28,7 @@ final class GamingMode {
     private SharedPreferences prefs(){return activity.getSharedPreferences("game_profiles",0);}
     private void load(){SharedPreferences p=prefs();sensitivityX=p.getFloat(pkg+".sx",5);sensitivityY=p.getFloat(pkg+".sy",5);invertX=p.getBoolean(pkg+".ix",false);invertY=p.getBoolean(pkg+".iy",false);fill=p.getBoolean(pkg+".fit082",false);mouse=p.getBoolean(pkg+".mouse",true);gestures=p.getBoolean(pkg+".gestures",true);zoom=GameRules.clamp(p.getFloat(pkg+".zoom",1f),.5f,1.5f);dead=GameRules.clamp(p.getFloat(pkg+".dead",.35f),0,2);smoothing=GameRules.clamp(p.getFloat(pkg+".smooth",.20f),0,.8f);lookX=p.getFloat(pkg+".lx",.62f);lookY=p.getFloat(pkg+".ly",.45f);joyX=p.getFloat(pkg+".jx",.15f);joyY=p.getFloat(pkg+".jy",.73f);attackX=p.getFloat(pkg+".ax",.88f);attackY=p.getFloat(pkg+".ay",.62f);useX=p.getFloat(pkg+".ux",.78f);useY=p.getFloat(pkg+".uy",.78f);jumpX=p.getFloat(pkg+".px",.91f);jumpY=p.getFloat(pkg+".py",.85f);}
     private void save(){if(pkg.isEmpty())return;prefs().edit().putFloat(pkg+".sx",sensitivityX).putFloat(pkg+".sy",sensitivityY).putBoolean(pkg+".ix",invertX).putBoolean(pkg+".iy",invertY).putBoolean(pkg+".fit082",fill).putBoolean(pkg+".mouse",mouse).putBoolean(pkg+".gestures",gestures).putFloat(pkg+".zoom",zoom).putFloat(pkg+".dead",dead).putFloat(pkg+".smooth",smoothing).putFloat(pkg+".lx",lookX).putFloat(pkg+".ly",lookY).putFloat(pkg+".jx",joyX).putFloat(pkg+".jy",joyY).putFloat(pkg+".ax",attackX).putFloat(pkg+".ay",attackY).putFloat(pkg+".ux",useX).putFloat(pkg+".uy",useY).putFloat(pkg+".px",jumpX).putFloat(pkg+".py",jumpY).apply();}
-    private void reset(){pinched[0]=pinched[1]=true;moveHand=actionHand=-1;joyAxisX=joyAxisY=0;padAction=0;actionKind=0;head.reset();pendingX=pendingY=0;lastFrame=0;lastSent=0;bothSince=0;}
+    private void reset(){directTap.reset();pinched[0]=pinched[1]=true;moveHand=actionHand=-1;joyAxisX=joyAxisY=0;padAction=0;actionKind=0;head.reset();pendingX=pendingY=0;lastFrame=0;lastSent=0;bothSince=0;}
     private void toggleMenu(){menu=!menu;menuPage=0;freeTouch=false;calibration=0;apps.pauseGameInput();reset();inputFault.reset();menuGuard.transition(SystemClock.uptimeMillis());save();}
     boolean back(){if(!active)return false;if(!menu){toggleMenu();return true;}if(freeTouch||calibration!=0){freeTouch=false;calibration=0;reset();return true;}if(menuPage!=0){menuPage=0;return true;}stop();return true;}
     private float[] bounds(float w,float h){return menu&&(freeTouch||calibration!=0)?GameRules.menuImageRect(w,h):GameRules.imageRect(w,h,!menu&&fill,menu?1f:zoom);}
@@ -54,7 +54,8 @@ final class GamingMode {
     }
     // Direct screen taps are a fallback for configuring the game outside the headset.
     boolean touch(float x,float y,float w,float h,long now){if(!active||blocked||!activity.gestureHostReady())return false;
-        if(menu)return menuClick(x,y,w,h,now);if(menuGuard.ready(now)&&topButton(w,h).contains(x,y)){toggleMenu();return true;}return false;}
+        if(menu)return menuClick(x,y,w,h,now);if(topButton(w,h).contains(x,y)){if(menuGuard.ready(now)){toggleMenu();return true;}return false;}
+        return !inputFault.blocked()&&menuGuard.ready(now)&&directTap.offer(x,y,bounds(w,h),now);}
     void update(Tracking.Frame f,boolean fresh,boolean allow,float[] view,float w,float h,long now){
         if(!active)return;if(!apps.active()){stop();return;}if(!allow){if(!blocked){reset();apps.pauseGameInput();blocked=true;}return;}if(blocked){reset();blocked=false;}
         boolean[] present={false,false},down={false,false};
@@ -69,9 +70,13 @@ final class GamingMode {
             if(pinched[i]||bothSince!=0)continue;float x=pointer[i][0],y=pointer[i][1];
             if(menu){if(menuClick(x,y,w,h,now)){if(!menu)return;break;}continue;}
             if(topButton(w,h).contains(x,y)){if(menuGuard.ready(now)){toggleMenu();return;}continue;}
-            if(!gestures||inputFault.blocked())continue;
-            if(actionHand<0){int button=-1;for(int k=0;k<3;k++)if(gameButton(k,w,h).contains(x,y)){button=k;break;}if(button>=0){actionHand=i;actionKind=button+1;actionX=Math.min(959,GameRules.W*(button==0?attackX:button==1?useX:jumpX));actionY=Math.min(379,GameRules.H*(button==0?attackY:button==1?useY:jumpY));continue;}}
-            if(moveHand<0&&moveButton(w,h).contains(x,y)){moveHand=i;moveStartX=x;moveStartY=y;}
+            if(inputFault.blocked()||!menuGuard.ready(now))continue;
+            // VR action overlays take precedence. Other deliberate pinches click the game image,
+            // including when the optional movement/action overlays are disabled.
+            if(gestures){int button=-1;for(int k=0;k<3;k++)if(gameButton(k,w,h).contains(x,y)){button=k;break;}
+                if(button>=0){if(actionHand<0){actionHand=i;actionKind=button+1;actionX=Math.min(959,GameRules.W*(button==0?attackX:button==1?useX:jumpX));actionY=Math.min(379,GameRules.H*(button==0?attackY:button==1?useY:jumpY));}continue;}
+                if(moveButton(w,h).contains(x,y)){if(moveHand<0){moveHand=i;moveStartX=x;moveStartY=y;}continue;}}
+            if(directTap.offer(x,y,bounds(w,h),now))break;
         }for(int i=0;i<2;i++)pinched[i]=!present[i]||down[i];}
         // Local menu clicks never depend on the game input worker. In free-touch mode
         // send single shell taps (the proven window-mode path), not transient pointer frames.
@@ -80,6 +85,13 @@ final class GamingMode {
         // Stop issuing commands, release held inputs, and wait for a deliberate retry.
         if(inputFault.observe(apps.gameStatus())){apps.pauseGameInput();reset();}
         if(inputFault.blocked())return;
+        // Prioritize explicit clicks over continuous camera frames. The serial worker cancels
+        // held game pointers before injecting a single tap. Rebase the head while waiting.
+        if(directTap.waiting(apps.gameInputBusy())){head.reset();pendingX=pendingY=0;return;}
+        float[] tap=directTap.pending(now);
+        if(tap!=null){head.reset();pendingX=pendingY=0;
+            if(apps.gameTap(tap[0],tap[1])){directTap.sent();float[] r=bounds(w,h);feedback(r[0]+tap[0]*r[2]/GameRules.W,r[1]+tap[1]*r[3]/GameRules.H,now);}
+            return;}
         if(bothSince==0){float[] d=head.step(GameRules.angles(view),sensitivityX,sensitivityY,invertX,invertY,dead,smoothing);pendingX=GameRules.clamp(pendingX+d[0],-2700,2700);pendingY=GameRules.clamp(pendingY+d[1],-1350,1350);}else head.reset();
         if(menu||bothSince!=0){pendingX=pendingY=0;}if(now-lastSent<33)return;
         float[] state=GameRules.idle();state[GameRules.MOUSE]=mouse?1:0;state[GameRules.LX]=lookX;state[GameRules.LY]=lookY;state[GameRules.JX]=joyX;state[GameRules.JY]=joyY;
@@ -94,7 +106,7 @@ final class GamingMode {
     private void centered(Canvas c,String s,RectF r,float size){paint.setTextSize(size);while(paint.measureText(s)>r.width()-6&&size>7)paint.setTextSize(--size);label(c,s,r.centerX()-paint.measureText(s)/2,r.centerY()+size*.34f,size,Color.WHITE);}
     private void button(Canvas c,RectF r,String s,float size){paint.setColor(0xe52a455a);c.drawRoundRect(r,8,8,paint);centered(c,s,r,size);}
     void draw(Canvas c,float w,float h){c.drawColor(Color.BLACK);float[] r=bounds(w,h);if(!apps.drawGame(c,new RectF(r[0],r[1],r[0]+r[2],r[1]+r[3])))label(c,"Aguardando imagem do jogo",12,h*.4f,h*.035f,Color.WHITE);
-        if(menu){if(!freeTouch&&calibration==0){paint.setColor(0xc412202d);c.drawRect(0,h*.41f,w,h*.79f,paint);for(int i=0;i<OPTIONS.length;i++){String s=menuPage==0?OPTIONS[i]:EXTRA[i];if(menuPage==1){switch(i){case 0:s=mouse?"MOUSE REL.":"TOQUE";break;case 1:s="ZOOM − "+Math.round(zoom*100)+"%";break;case 3:s=String.format(Locale.US,"ZONA − %.1f°",dead);break;case 5:s=gestures?"GESTOS ON":"GESTOS OFF";break;case 6:s="SUAV. − "+Math.round(smoothing*100)+"%";break;}}else{if(i==3)s="X − ("+(int)sensitivityX+")";if(i==6)s="Y − ("+(int)sensitivityY+")";if(i==5)s="INV. X "+(invertX?"ON":"OFF");if(i==8)s="INV. Y "+(invertY?"ON":"OFF");if(i==2)s=fill?"PREENCHER":"AJUSTAR";}button(c,menuButton(i,w,h),s,h*.032f);}}else if(calibration!=0){label(c,"CALIBRAÇÃO "+calibration+"/5",8,h*.16f,h*.032f,Color.WHITE);}
+        if(menu){if(!freeTouch&&calibration==0){paint.setColor(0xc412202d);c.drawRect(0,h*.41f,w,h*.79f,paint);for(int i=0;i<OPTIONS.length;i++){String s=menuPage==0?OPTIONS[i]:EXTRA[i];if(menuPage==1){switch(i){case 0:s=mouse?"MOUSE REL.":"TOQUE";break;case 1:s="ZOOM − "+Math.round(zoom*100)+"%";break;case 3:s=String.format(Locale.US,"ZONA − %.1f°",dead);break;case 5:s=gestures?"BOTÕES ON":"BOTÕES OFF";break;case 6:s="SUAV. − "+Math.round(smoothing*100)+"%";break;}}else{if(i==3)s="X − ("+(int)sensitivityX+")";if(i==6)s="Y − ("+(int)sensitivityY+")";if(i==5)s="INV. X "+(invertX?"ON":"OFF");if(i==8)s="INV. Y "+(invertY?"ON":"OFF");if(i==2)s=fill?"PREENCHER":"AJUSTAR";}button(c,menuButton(i,w,h),s,h*.032f);}}else if(calibration!=0){label(c,"CALIBRAÇÃO "+calibration+"/5",8,h*.16f,h*.032f,Color.WHITE);}
             button(c,topButton(w,h),freeTouch||calibration!=0?"CONTROLES":"JOGAR",h*.036f);label(c,"VR GAMING • "+apps.gameStatus(),8,h*.12f,h*.026f,Color.WHITE);paint.setTextSize(h*.024f);String msg=message;int len=paint.breakText(msg,true,w-16,null);if(len>0){label(c,msg.substring(0,len),8,h*.30f,h*.024f,Color.WHITE);if(len<msg.length())label(c,msg.substring(len),8,h*.33f,h*.024f,Color.WHITE);}}
         else{button(c,topButton(w,h),"VR • MENU",h*.026f);if(inputFault.blocked()){
             paint.setColor(0xe52a2830);c.drawRoundRect(w*.05f,h*.29f,w*.95f,h*.43f,8,8,paint);

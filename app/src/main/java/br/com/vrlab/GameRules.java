@@ -23,6 +23,20 @@ final class GameRules {
     }
     static float[] menuImageRect(float w,float h){float[] r=imageRect(w*.96f,h*.62f,false);r[0]+=w*.02f;r[1]+=h*.36f;return r;}
     static float[] map(float x,float y,float[] r){return new float[]{(x-r[0])/r[2]*W,(y-r[1])/r[3]*H};}
+    // One intentional click may wait briefly for the current input frame. No stale clicks.
+    static final class DirectTap {
+        private float[] point; private long expires; private boolean inFlight;
+        boolean offer(float x,float y,float[] rect,long now){
+            if(point!=null||inFlight)return false;
+            float[] p=map(x,y,rect);
+            if(!Float.isFinite(p[0])||!Float.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H)return false;
+            point=p;expires=now+500;return true;
+        }
+        float[] pending(long now){if(point!=null&&now>expires)point=null;return point;}
+        void sent(){point=null;inFlight=true;}
+        boolean waiting(boolean busy){if(inFlight&&!busy)inFlight=false;return inFlight;}
+        void reset(){point=null;inFlight=false;}
+    }
     // Accumulate sub-threshold rotation against a reference; no absolute heading jump on resume.
     static final class HeadFilter {
         private float[] ref; private float fx,fy;
