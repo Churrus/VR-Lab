@@ -3,6 +3,11 @@ package br.com.vrlab;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.os.SystemClock;
 import android.util.Log;
 import androidx.camera.core.ImageProxy;
@@ -32,6 +37,7 @@ final class Tracking {
     volatile String status="Aguardando câmera";
     private HandLandmarker model; private boolean selectedGpu; private int selectedCount; private long lastTs; private long lastInitFailure;
     private final Hand[] past=new Hand[2]; private final long[] seen=new long[2];
+    private final Object previewLock=new Object(); private Bitmap preview; private long previewTime;
     private Bitmap input; private ByteBuffer packed;
     Tracking(Context c,Config cfg){context=c.getApplicationContext();config=cfg;}
     private HandLandmarker create(boolean gpu){
@@ -50,7 +56,6 @@ final class Tracking {
     void analyze(ImageProxy image){
         final long start=SystemClock.uptimeMillis(); Bitmap rotated=null; MPImage mp=null;
         try {
-            if(!init())return;
             int w=image.getWidth(),h=image.getHeight();
             if(input==null || input.isRecycled() || input.getWidth()!=w || input.getHeight()!=h){if(input!=null&&!input.isRecycled())input.recycle();input=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);}
             ImageProxy.PlaneProxy plane=image.getPlanes()[0]; ByteBuffer src=plane.getBuffer().duplicate();
@@ -62,6 +67,15 @@ final class Tracking {
             }
             int rotation=image.getImageInfo().getRotationDegrees();
             if(rotation==0)rotated=input;else{Matrix m=new Matrix();m.postRotate(rotation);rotated=Bitmap.createBitmap(input,0,0,w,h,m,false);}
+            analyzeBitmap(rotated,start);
+        } catch(RuntimeException e){Log.e("VRLab","Camera frame",e);}
+        finally {if(rotated!=null&&rotated!=input&&!rotated.isRecycled())rotated.recycle();image.close();}
+    }
+    void analyzeBitmap(Bitmap rotated,long start){
+        MPImage mp=null;
+        try {
+            if(config.environment==3)publishPreview(rotated);
+            if(!init())return;
             mp=new BitmapImageBuilder(rotated).build();
             long ts=Math.max(lastTs+1,SystemClock.uptimeMillis());lastTs=ts;
             HandLandmarkerResult r=model.detectForVideo(mp,ts);
@@ -87,8 +101,13 @@ final class Tracking {
             }
             latest=new Frame(result,now,now-start,hz,aspect);
         } catch(RuntimeException e){Log.e("VRLab","Frame",e);status="Erro de rastreamento: "+e.getClass().getSimpleName();if(selectedGpu&&model!=null&&status.startsWith("Erro")){closeModel();config.gpu=false;}}
-        finally {if(mp!=null)mp.close();if(rotated!=null&&rotated!=input&&!rotated.isRecycled())rotated.recycle();image.close();}
+        finally {if(mp!=null)mp.close();}
     }
+    private void publishPreview(Bitmap b){synchronized(previewLock){if(preview==null||preview.getWidth()!=b.getWidth()||preview.getHeight()!=b.getHeight()){if(preview!=null)preview.recycle();preview=Bitmap.createBitmap(b.getWidth(),b.getHeight(),Bitmap.Config.ARGB_8888);}new Canvas(preview).drawBitmap(b,0,0,null);previewTime=SystemClock.uptimeMillis();}}
+    boolean drawPreview(Canvas c,float halfW,float halfH,float focal,float fov,Paint p){synchronized(previewLock){if(preview==null||SystemClock.uptimeMillis()-previewTime>450)return false;
+        float w=2*focal*(float)Math.tan(Math.toRadians(fov/2))*config.cameraZoom,h=w*preview.getHeight()/preview.getWidth();float b=config.cameraBrightness;
+        p.setColor(android.graphics.Color.WHITE);p.setAlpha(255);p.setColorFilter(new ColorMatrixColorFilter(new ColorMatrix(new float[]{b,0,0,0,0,0,b,0,0,0,0,0,b,0,0,0,0,0,1,0})));
+        c.drawBitmap(preview,null,new RectF(halfW-w/2,halfH-h/2,halfW+w/2,halfH+h/2),p);p.setColorFilter(null);return true;}}
     private void closeModel(){if(model!=null){model.close();model=null;}for(int i=0;i<2;i++){past[i]=null;seen[i]=0;}lastTs=0;latest=new Frame(new Hand[0],0,0,0,1.333f);}
-    void close(){closeModel();if(input!=null){input.recycle();input=null;}}
+    void close(){synchronized(previewLock){if(preview!=null){preview.recycle();preview=null;}}closeModel();if(input!=null){input.recycle();input=null;}}
 }

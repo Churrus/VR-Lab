@@ -9,5 +9,7 @@ final class Config {
     volatile float keyboardDistance=2.8f, keyboardWidth=2.4f, keyboardX=.4f, keyboardY=-.65f, keyboardCurve=25f;
     volatile float appDistance=2.55f, appWidth=2.45f, appX=0f, appY=.40f, appCurve=40f;
     volatile float dockScale=1f, fullscreenScale=1f;
+    volatile int environment=0; // 0 grid, 1 apartment, 2 station, 3 camera
+    volatile float cameraZoom=1f, cameraBrightness=1f;
     volatile boolean gpu=true, stereo=true, metrics=true, showHands=true;
 }

@@ -1,24 +1,32 @@
-# VR Lab V0.4.3 — Fechamento de apps e escala da interface
+# VR Lab — v0.7.0 Spatial Experience (experimental)
 
-Base V0.4.2 (inclui a correção de foco e cliques); applicationId br.com.vrlab, versionCode 9.
-
-- Voltar e Apps na janela Android retornam ao launcher do VR Lab. O botão Voltar no modo tela cheia faz o mesmo. A barra APPS retorna ao launcher se um app estiver aberto. Fechar a janela mantém o VR. Nenhum desses botões injeta KEYCODE_BACK no sistema. O botão Android Voltar também fecha primeiro o conteúdo do VR quando aberto.
-- A tela virtual pública recebe o flag AOSP DESTROY_CONTENT_ON_REMOVAL (1<<8), que solicita finalizar suas atividades quando removida em vez de migrá-las para a tela física. O lançamento solicita uma tarefa separada com NEW_TASK | MULTIPLE_TASK. Não há force-stop nem encerramento indiscriminado de outros apps. O Android pode ignorar flags conforme o app/OEM; precisa de teste real. O serviço Shizuku passa à versão 7 para atualizar seu código.
-- Barra inferior: textura mais alta, botões maiores, largura angular padrão 46% maior em relação ao limite anterior na configuração de referência. O modo tela cheia usa o espaço óptico, não apenas o FOV da câmera, e preserva a barra inferior. Na referência FOV 80, proporção por olho 1,1, câmera 68 e 4:3, largura angular projetada (razão largura/distância) passa de 1,191 para 1,588; não é medida óptica física. Curvatura do modo ampliado limitada a 14 graus para caber melhor. O tamanho real varia com a calibração.
-- Ajustes > Calibrar: Tamanho da barra inferior (60–100%) e Tamanho da tela cheia (55–100%). Ambos começam em 100% do novo espaço disponível e são salvos em preferências locais. Não alteramos a calibração nem o motor de mãos. A câmera pode não alcançar todas as bordas no tamanho máximo: diminua o tamanho se isso acontecer. Com teclado aberto, a tela cheia reserva espaço adicional para ele.
+Base: v0.4.3 aprovada no Moto G54, commit 167b55c74bfff112aac8660f5d3c20726991d699. Android arm64, pacote `br.com.vrlab`, versionCode 10. Esta atualização é código-fonte, não APK compilado.
 
 ## Atualizar
-Extraia o ZIP de atualização e execute no PowerShell na pasta extraída:
+Extraia o ZIP de atualização e execute na pasta extraída:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\Enviar-Atualizacao.ps1
 ```
-Digite SIM. O script aceita repositório na V0.4.1, V0.4.2 ou V0.4.3 e envia somente os arquivos listados. Baixe o APK debug da compilação mais recente em https://github.com/Churrus/VR-Lab/actions. A assinatura permanente continua pendente.
 
-## Testes no aparelho
-- Abra Calculadora, faça vários cliques e pressione Voltar, depois repita usando Apps e Fechar. Deve permanecer no VR e voltar à lista ou ao dock conforme o botão.
-- Repita no modo tela cheia e em outro app. Confira se o app externo não é transferido à tela física, inclusive se já estava aberto antes do VR.
-- Teste tamanho máximo e reduzido, teclado aberto, cliques nos cantos, recentralizar, e reabrir VR para confirmar a persistência dos tamanhos. O FOV da câmera e os limites ópticos podem diferir do cálculo.
+O script verifica a versão 0.4.3, clona o repositório Churrus/VR-Lab, copia apenas os arquivos listados, pede SIM e envia um commit sem force push. Baixe o APK debug pelo Actions. A assinatura permanente e a publicação no Releases continuam pendentes.
 
-## Validação
-Testes Java puros: 414720 inversões de projeção/hit-test para dock e tela cheia, testes de tamanho, separação central, botões e rotação; mais testes anteriores de foco, navegação, geometria e atualização. Sem SDK Android neste ambiente; compilação, gerenciamento de tarefas pelo Android/Shizuku e desempenho no aparelho ainda pendentes. Não houve envio direto ao GitHub.
+## Novidades
+- Barra inferior: AMBIENTE alterna Clássico, Apartamento, Estação espacial e Câmera. A atualização continua disponível em Ajustes. Em tela cheia de aplicativo Android, restaure primeiro para trocar o ambiente.
+- Realidade mista monocular pela câmera traseira: reaproveita os quadros de análise da câmera; a projeção e o ponteiro usam o FOV da câmera. Ajustes de zoom e luminosidade em Ajustes > Calibrar (ou duplo toque fora do headset). A imagem não é estereoscópica real; sem oclusão, mapeamento de obstáculos ou profundidade real. Pode ter áreas pretas, atraso, baixa resolução e desalinhamento.
+- Ambientes virtuais procedurais de geometria 3D low-poly, sem downloads de texturas: apartamento, estação espacial e ambiente clássico. Não é uma engine de iluminação realista.
+- 6DoF experimental opcional: Ajustes > Calibrar > 6DoF experimental, Voltar ao VR. Requer Google Play Services para RA (ARCore); aceite instalação/atualização fora do headset. O modo padrão continua CameraX + giroscópio (3DoF). O modo ARCore usa uma sessão própria e entrega imagens CPU ao MediaPipe, sem abrir a câmera simultaneamente por CameraX. Ao falhar a sessão, retorna ao modo 3DoF. O botão Centrar redefine a origem. Se perder referências, a pose anterior permanece até retomar. A saída do modo espacial reinicia a origem. O 6DoF não fica ativado ao reiniciar o aplicativo; habilite a cada sessão de teste.
+- Multitarefa experimental: abra WEB e APPS; duas janelas independentes lado a lado, navegador à esquerda e Android à direita. Clique na janela para selecionar, a barra superior fica mais clara. Teclado e tela cheia seguem a janela selecionada. Ao fechar uma, a outra volta ao centro. Um único aplicativo Android externo simultâneo com o navegador; vários apps externos não implementados. Os controles Voltar/Apps/Fechar continuam locais ao VR. Abertura/fechamento reinicializa o arranjo para reduzir sobreposição.
+- Preferências persistentes: ambiente, luminosidade, zoom, largura, distância, curvatura dos painéis, tamanho da barra e tela cheia. Posições espaciais não são persistidas entre sessões porque a origem física muda.
+
+## Teste no aparelho
+1. Teste sentado, fora de áreas de risco. Não caminhe usando o passthrough: imagem monocular e atrasada não é um sistema de segurança.
+2. Confirme a V0.4.3: mãos, pinças, navegador, apps Shizuku, fechamento e tela cheia em ambiente clássico (6DoF desligado).
+3. Alterne AMBIENTE entre os quatro modos; teste mãos e cliques na câmera. Regule zoom/luminosidade se necessário.
+4. Abra navegador e calculadora juntos; teste seleção, teclado, tela cheia, restauração e fechamento de cada janela.
+5. Ative 6DoF por último. Se necessário, instale Google Play Services para RA. Em local iluminado e sentado, faça pequenas inclinações/deslocamentos da cabeça; verifique parallax, estabilidade, recentralização e clique. Desative se houver falha, desconforto ou atraso. A barra inferior é relativa à cabeça; as janelas normais usam origem espacial.
+
+## Validação local
+Javac: testes Math3Test, PanelGeometryTest, DockLayoutTest, WindowLayoutTest, AppInputRulesTest, BrowserRulesTest, UpdateRulesTest, SpatialMathTest e DualWindowTest passaram. SpatialMathTest cobre 14.580 raios de origem deslocada; DualWindowTest cobre 450 raios sem sobreposição padrão. Sintaxe Java analisada pelo compilador (sem resolver dependências Android). O SDK Android/Gradle não está disponível no ambiente local: APK, APIs Android/ARCore, qualidade visual e desempenho precisam ser verificados pelo GitHub Actions e no aparelho.
+
+Referências de implementação: https://developers.google.com/ar/develop/java/enable-arcore ; https://developers.google.com/ar/develop/java/machine-learning ; https://developers.google.com/ar/reference/java/com/google/ar/core/Camera .
