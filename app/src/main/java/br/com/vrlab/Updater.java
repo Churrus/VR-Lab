@@ -37,6 +37,7 @@ final class Updater {
     }
     Updater(MainActivity a){this.a=a;}
     String panelStatus(){return status;}
+    boolean modalOpen(){return promptOpen;}
     void close(){closed=true;io.shutdownNow();}
     private void ui(Runnable r){if(!closed)a.runOnUiThread(()->{if(!closed&&!a.isFinishing()&&!a.isDestroyed())r.run();});}
     private void state(String s){status=s;a.updateUi();}

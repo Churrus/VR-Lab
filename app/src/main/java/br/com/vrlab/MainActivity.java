@@ -30,7 +30,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile float[] current=Math3.identity(), neutral; volatile boolean sensorReady;
     private float[] lockedView;
-    private boolean dialogOpen; private boolean destroyed;
+    private boolean dialogOpen; private boolean destroyed; private boolean gestureHostResumed;
     private Updater updater; private Button updateButton;
     @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);immersive();
         tracking=new Tracking(this,config);scene=new VRView(this,config,tracking);setContentView(scene);updater=new Updater(this);updater.check(false);
@@ -40,8 +40,8 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     @Override public void onBackPressed(){if(scene!=null&&scene.exitBrowser())return;super.onBackPressed();}
     void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
-    @Override protected void onResume(){super.onResume();if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);if(scene!=null)scene.resumeBrowser();}
-    @Override protected void onPause(){sensors.unregisterListener(this);if(scene!=null)scene.pauseBrowser();super.onPause();}
+    @Override protected void onResume(){super.onResume();gestureHostResumed=true;if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);if(scene!=null)scene.resumeBrowser();}
+    @Override protected void onPause(){gestureHostResumed=false;sensors.unregisterListener(this);if(scene!=null)scene.pauseBrowser();super.onPause();}
     @Override protected void onDestroy(){destroyed=true;if(scene!=null)scene.closeBrowser();if(updater!=null)updater.close();if(provider!=null)provider.unbindAll();worker.execute(tracking::close);worker.shutdown();super.onDestroy();}
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==10){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else tracking.status="Câmera sem permissão";}}
     private void startCamera(){
@@ -54,6 +54,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     }catch(Exception e){tracking.status="Falha na câmera: "+e.getClass().getSimpleName();}}
     @Override public void onSensorChanged(SensorEvent event){float[] raw=new float[9],remap=new float[9];SensorManager.getRotationMatrixFromVector(raw,event.values);int rotation=getWindowManager().getDefaultDisplay().getRotation();int x=SensorManager.AXIS_X,y=SensorManager.AXIS_Y;if(rotation==Surface.ROTATION_90){x=SensorManager.AXIS_Y;y=SensorManager.AXIS_MINUS_X;}else if(rotation==Surface.ROTATION_270){x=SensorManager.AXIS_MINUS_Y;y=SensorManager.AXIS_X;}else if(rotation==Surface.ROTATION_180){x=SensorManager.AXIS_MINUS_X;y=SensorManager.AXIS_MINUS_Y;}SensorManager.remapCoordinateSystem(raw,x,y,remap);current=remap;if(neutral==null)neutral=remap;sensorReady=true;}
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
+    boolean gestureHostReady(){return gestureHostResumed&&!destroyed&&!isFinishing()&&!dialogOpen&&(updater==null||!updater.modalOpen());}
     void recenter(){if(sensorReady)neutral=current;if(lockedView!=null)lockedView=Math3.identity();}
     boolean viewLocked(){return lockedView!=null;}
     void toggleViewLock(){if(lockedView==null)lockedView=viewRotation();else{if(sensorReady)neutral=Math3.mul(current,lockedView);lockedView=null;}}
@@ -64,7 +65,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.4.1 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.4.2 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
         slider(list,"Distância do menu (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
