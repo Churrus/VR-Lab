@@ -1,4 +1,4 @@
-# Upload only the explicit V0.8.1 patch files, in a single non-forced commit.
+# Upload only the explicit V0.8.2 patch files, in a single non-forced commit.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $git = Get-Command git.exe -ErrorAction SilentlyContinue
@@ -12,6 +12,8 @@ $files = @(
  'app/src/main/java/br/com/vrlab/AndroidPanel.java',
  'app/src/main/java/br/com/vrlab/GameRules.java',
  'app/src/main/java/br/com/vrlab/GamingMode.java',
+ 'app/src/main/java/br/com/vrlab/GameTouch.java',
+ 'tests/HeadControlTest.java',
  'tests/GameRulesTest.java',
  'tools/Enviar-Atualizacao.ps1'
 )
@@ -23,7 +25,7 @@ Push-Location $dir
 try {
     # Verify the expected tested baseline, rather than overwrite a later version.
     $version = Get-Content -Raw app/build.gradle
-    if ($version -notmatch "versionName\s+'0\.8\.0'") { throw 'A versao do repositorio nao e 0.8.0; nao sobrescreva sem revisar.' }
+    if ($version -notmatch "versionName\s+'0\.8\.1'") { throw 'A versao do repositorio nao e 0.8.1; nao sobrescreva sem revisar.' }
     foreach ($f in $files) {
         $to = Join-Path $dir $f
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
@@ -36,7 +38,7 @@ try {
     if ($LASTEXITCODE -ne 1) { throw 'Falha ao comparar arquivos.' }
     $confirm = Read-Host 'Enviar estes arquivos para Churrus/VR-Lab main? Digite SIM'
     if ($confirm -ne 'SIM') { Write-Host 'Envio cancelado.'; return }
-    Git-Run commit -m 'VR Lab v0.8.1 - corrigir cursor e menus gaming'
+    Git-Run commit -m 'VR Lab v0.8.2 - controle da cabeca, mouse e zoom'
     Git-Run push origin main
     Write-Host 'Envio concluido. Confira https://github.com/Churrus/VR-Lab/actions'
 } finally { Pop-Location; Write-Host "Copia local preservada em $dir" }
