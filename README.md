@@ -67,3 +67,10 @@ Base: V0.8.1, commit c2ca232cd04fd6f5c781c22921d1f978adb29ebd. VersionCode 13. A
 Teste sentado em mundo criativo local: abra Minecraft > JOGOS > MAIS AJUSTES, confirme MOUSE REL. e GESTOS OFF para isolar a cabeça. Entre em JOGAR e vire lentamente a cabeça; confirme se o personagem gira sem atacar. Ajuste a sensibilidade. Se não responder, informe o status e se aparece cursor de mouse. Use TOQUE LIVRE para navegar pelos menus. Caso o mouse relativo seja incompatível, alterne explicitamente para TOQUE para comparar, ciente do problema de ataques. Após validar a cabeça, reative GESTOS ON e teste andar/pular/atacar. Não caminhe usando headset.
 
 Validação: 11 programas Java locais passaram, incluindo HeadControlTest (76.140 verificações de filtro, zoom e comandos), GameRulesTest (91.263 verificações). Entre os novos testes, 10.101 combinações de movimento da cabeça verificam que nenhum botão/tecla é solicitado sem ação explícita. Sintaxe Java analisada. O SDK Android e Gradle não estão disponíveis localmente; a compilação e a aceitação dos eventos no Minecraft ainda precisam ser validadas. Não houve envio direto ao repositório.
+
+## V0.8.3 — Gaming Menu Fix
+
+- O menu não reabre por erro de injeção. Se o mouse/toque for recusado, os comandos são pausados e aparece um aviso com o erro. Abra VR • MENU manualmente para tentar de novo ou escolher TOQUE em MAIS AJUSTES. O modo toque ainda pode provocar ações involuntárias no Minecraft.
+- Gesto de duas pinças abre o menu apenas durante o jogo, com soltura observada antes de rearmar e espera de 500 ms após transição. Para fechar, use JOGAR.
+- Zoom, sensibilidade, perfis e método de orientação preservados.
+- Base 0.8.2; APK e compatibilidade real do mouse exigem validação no Android.
