@@ -8,7 +8,7 @@ import java.util.Locale;
 
 final class VRView extends View {
     private final MainActivity activity; private final Config config; private final Tracking tracking;
-    private final BrowserPanel browser; private final AndroidPanel apps; private boolean appsOpen; private int webHand=-1;
+    private final BrowserPanel browser; private final AndroidPanel apps; private final GamingMode gaming; private boolean appsOpen; private int webHand=-1;
     private boolean browserOpen; private int focusedWindow=1, gestureWindow=-1; private int dragWindow=-1, resizeWindow=-1;
     private boolean settingsOpen, maximized;
     private float cameraAspect=4f/3f; private float[] fullGeom;
@@ -34,10 +34,10 @@ final class VRView extends View {
     private long lastDraw,lastPanel,lastTap,lastInteractionFrame; private float fps; private int clicks,hover=-1; private long flash;
     private float halfW,halfH,focal,eye,shift;private float[] view=Math3.identity(), position=SpatialMath.zero();
     private final VirtualRoom room=new VirtualRoom();
-    VRView(MainActivity a,Config c,Tracking t){super(a);activity=a;config=c;tracking=t;browser=new BrowserPanel(a);apps=new AndroidPanel(a);setFocusable(true);}
-    void pauseBrowser(){browser.suspend();if(apps.active())apps.release();resetGestures();}
+    VRView(MainActivity a,Config c,Tracking t){super(a);activity=a;config=c;tracking=t;browser=new BrowserPanel(a);apps=new AndroidPanel(a);gaming=new GamingMode(a,apps,c);setFocusable(true);}
+    void pauseBrowser(){gaming.stop();browser.suspend();if(apps.active())apps.release();resetGestures();}
     void resumeBrowser(){if(browserOpen)browser.resume();}
-    void closeBrowser(){apps.close();browser.close();}
+    void closeBrowser(){gaming.stop();apps.close();browser.close();}
     boolean exitBrowser(){if(settingsOpen){settingsOpen=false;resetGestures();lastPanel=0;return true;}if(!contentOpen())return false;closeWindow(focusedWindow);return true;}
     private boolean contentOpen(){return browserOpen||appsOpen;}
     private boolean isContent(int w){return w==WEB||w==APP;}
@@ -49,16 +49,19 @@ final class VRView extends View {
     private void closeWindow(int w){if(w==WEB){browser.hide();browserOpen=false;}else if(w==APP){apps.hide();appsOpen=false;}if(focusedWindow==w){maximized=false;focusWindow(browserOpen?WEB:APP);}positionContent();resetGestures();lastPanel=0;}
     private void openBrowser(){settingsOpen=false;if(browserOpen){if(maximized&&focusedWindow!=WEB){maximized=false;focusWindow(WEB);resetGestures();return;}closeWindow(WEB);return;}browserOpen=true;maximized=false;focusWindow(WEB);positionContent();resetGestures();browser.open();lastPanel=0;}
     private void returnToApps(){if(!appsOpen)return;apps.returnToLauncher();focusWindow(APP);maximized=false;resetGestures();lastPanel=0;}
-    boolean backInsideVr(){if(settingsOpen)return exitBrowser();if(focusedWindow==APP&&appsOpen&&apps.active()){returnToApps();return true;}return exitBrowser();}
+    boolean backInsideVr(){if(gaming.back()){resetGestures();lastPanel=0;return true;}if(settingsOpen)return exitBrowser();if(focusedWindow==APP&&appsOpen&&apps.active()){returnToApps();return true;}return exitBrowser();}
     private void openApps(){settingsOpen=false;if(appsOpen){if(maximized&&focusedWindow!=APP){maximized=false;focusWindow(APP);resetGestures();return;}if(apps.active()){returnToApps();return;}closeWindow(APP);return;}appsOpen=true;maximized=false;focusWindow(APP);positionContent();resetGestures();apps.open();lastPanel=0;}
     private void toggleMax(){if(!contentOpen())return;settingsOpen=false;maximized=!maximized;resetGestures();lastPanel=0;}
     private void toggleSettings(){settingsOpen=!settingsOpen;page=0;resetGestures();lastPanel=0;}
-    private void dockAction(int t){boolean full=fullAppContent()&&!settingsOpen;switch(t){case 0:if(full)returnToApps();else openBrowser();break;case 1:if(full)apps.click(320,125);else openApps();break;case 2:toggleSettings();break;case 3:center();break;case 4:toggleMax();break;case 5:activity.toggleViewLock();resetGestures();break;case 6:if(full)exitBrowser();else activity.cycleEnvironment();break;}lastPanel=0;}
+    private void dockAction(int t){if(t==6&&appsOpen&&apps.active()&&!settingsOpen){startGaming();return;}boolean full=fullAppContent()&&!settingsOpen;switch(t){case 0:if(full)returnToApps();else openBrowser();break;case 1:if(full)apps.click(320,125);else openApps();break;case 2:toggleSettings();break;case 3:center();break;case 4:toggleMax();break;case 5:activity.toggleViewLock();resetGestures();break;case 6:if(full)exitBrowser();else activity.cycleEnvironment();break;}lastPanel=0;}
     private void drawDock(Tracking.Frame f,boolean fresh){Canvas c=dockCanvas;c.drawColor(0xff172638);paint.setColor(0xff2e465b);c.drawRect(0,0,960,33,paint);
-        String status="VR LAB 0.7.0  •  "+(activity.viewLocked()?"VISÃO FIXA":"VISÃO LIVRE")+(config.metrics?String.format(Locale.US,"  |  %.0f FPS   %.0f Hz",fps,fresh?f.hz:0):"")+(appsOpen&&apps.active()&&config.metrics?(hasWindowFocus()?"  |  FOCO VR":"  |  FOCO APP"):"");text(c,status+" | "+activity.environmentName()+" | "+activity.spatialStatus(),12,24,15,0xffd9e7ef,true);
-        boolean full=fullAppContent()&&!settingsOpen;String[] names={full?"VOLTAR APP":browserOpen?"FECHAR WEB":"WEB",full?"TECLADO":appsOpen?(apps.active()?"APPS":"FECHAR APPS"):"APPS",settingsOpen?"VOLTAR":"AJUSTES","CENTRAR",maximized?"RESTAURAR":"TELA CHEIA",activity.viewLocked()?"DESTRAVAR":"FIXAR VISÃO",full?"FECHAR":"AMBIENTE"};
+        String status="VR LAB 0.8.0  •  "+(activity.viewLocked()?"VISÃO FIXA":"VISÃO LIVRE")+(config.metrics?String.format(Locale.US,"  |  %.0f FPS   %.0f Hz",fps,fresh?f.hz:0):"")+(appsOpen&&apps.active()&&config.metrics?(hasWindowFocus()?"  |  FOCO VR":"  |  FOCO APP"):"");text(c,status+" | "+activity.environmentName()+" | "+activity.spatialStatus(),12,24,15,0xffd9e7ef,true);
+        boolean full=fullAppContent()&&!settingsOpen;String[] names={full?"VOLTAR APP":browserOpen?"FECHAR WEB":"WEB",full?"TECLADO":appsOpen?(apps.active()?"APPS":"FECHAR APPS"):"APPS",settingsOpen?"VOLTAR":"AJUSTES","CENTRAR",maximized?"RESTAURAR":"TELA CHEIA",activity.viewLocked()?"DESTRAVAR":"FIXAR VISÃO",appsOpen&&apps.active()&&!settingsOpen?"JOGOS":"AMBIENTE"};
         for(int i=0;i<names.length;i++){float x=7+136*i;boolean enabled=i!=4||contentOpen();paint.setColor(!enabled?0xff263343:i==dockHover?0xff39769a:i==5&&activity.viewLocked()?0xff247f64:0xff30475e);c.drawRoundRect(x,DockLayout.BUTTON_TOP,x+130,DockLayout.BUTTON_BOTTOM,12,12,paint);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float sz=22;paint.setTextSize(sz);while(paint.measureText(names[i])>118&&sz>12){paint.setTextSize(--sz);}text(c,names[i],x+(130-paint.measureText(names[i]))/2,(DockLayout.BUTTON_TOP+DockLayout.BUTTON_BOTTOM)*.5f+sz*.35f,sz,enabled?Color.WHITE:0xff8797a7,true);}
     }
+    private void startGaming(){if(gaming.start()){focusWindow(APP);maximized=false;settingsOpen=false;resetGestures();lastPanel=0;}}
+    boolean gameKey(android.view.KeyEvent e){return gaming.key(e);}
+    boolean gameMotion(android.view.MotionEvent e){return gaming.motion(e);}
     private void cancelWeb(){browser.cancel();apps.cancel();webHand=-1;gestureWindow=-1;}
     void resetGestures(){cancelWeb();wasPinch[0]=wasPinch[1]=true;dragId=-1;dragWindow=-1;resizeWindow=-1;resizing=false;lastInteractionFrame=tracking.latest.time;}
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);long now=SystemClock.uptimeMillis();if(lastDraw>0){float instant=1000f/Math.max(1,now-lastDraw);fps=fps==0?instant:.94f*fps+.06f*instant;}lastDraw=now;
@@ -66,6 +69,11 @@ final class VRView extends View {
         // Android can move focus to the secondary display after an injected tap.
         // The resumed, visible VR host must keep processing its own hand input.
         boolean allow=AppInputRules.allowGestures(activity.gestureHostReady(),isShown()&&getWindowVisibility()==View.VISIBLE,hasWindowFocus(),appsOpen&&apps.active());
+        if(gaming.active()){
+            int n=config.stereo?2:1,w=getWidth()/n,h=getHeight();
+            if(w>0&&h>0){gaming.update(frame,fresh,allow,activity.gameRotation(),w,h,now);if(gaming.active()){for(int i=0;i<n;i++){canvas.save();canvas.translate(i*w,0);canvas.clipRect(0,0,w,h);gaming.draw(canvas,w,h);canvas.restore();}postInvalidateOnAnimation();return;}}
+            resetGestures();lastPanel=0;
+        }
         if(allow){if(gesturesBlocked)resetGestures();gesturesBlocked=false;processGestures(frame,fresh,now);}else{if(!gesturesBlocked)resetGestures();gesturesBlocked=true;}
         fullGeom=null;if(now-lastPanel>85){drawDock(frame,fresh);if(settingsOpen)updatePanel(frame,fresh,now);if(contentOpen()&&!settingsOpen){if(browserOpen)updateWebPanel(WEB);if(appsOpen)updateWebPanel(APP);if(fullAppContent()){paint.setColor(Color.WHITE);paint.setAlpha(255);fullCanvas.drawBitmap(appPanel,fullSource,fullDest,paint);}if(keyboardOpen())browser.drawKeyboard(keyCanvas,config.keyboardDistance,config.keyboardCurve);}lastPanel=now;}
         int count=config.stereo?2:1;int w=getWidth()/count,h=getHeight();if(w<=0||h<=0)return;
@@ -90,7 +98,7 @@ final class VRView extends View {
         text(c,page==2?tracking.status+"  •  mãos: "+(fresh?frame.hands.length:0)+"  •  pinças: "+clicks:"Ajuste a distância, tamanho e curvatura",40,240,25,Color.WHITE,false);
         text(c,"Calibrar: ajustes completos fora do headset",40,270,20,0xffb1c6d8,false);
         for(int i=0;i<buttons.length;i++){RectF r=buttons[i];if(i==7&&page!=0)continue;String label=i==6?"ATUALIZAÇÕES":i==7?"CALIBRAR":labels[page][i];paint.setColor(page==2&&i==0&&now<flash?0xff247f64:i==hover?0xff39769a:0xff30475e);c.drawRoundRect(r,12,12,paint);paint.setTextSize(i>=6?18:24);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float x=r.centerX()-paint.measureText(label)/2;text(c,label,x,r.centerY()+(i>=6?6:9),i>=6?18:24,Color.WHITE,true);}
-        text(c,"V0.7.0  •  "+activity.updateStatus(),page==0?258:40,522,18,0xffb1c6d8,false);
+        text(c,"V0.8.0  •  "+activity.updateStatus(),page==0?258:40,522,18,0xffb1c6d8,false);
     }
     private void text(Canvas c,String s,float x,float y,float size,int color,boolean bold){paint.setColor(color);paint.setTextSize(size);paint.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));c.drawText(s,x,y,paint);}
     private void headerButton(Canvas c,float x,float w,String label){paint.setColor(0xff30475e);c.drawRoundRect(x,20,x+w,84,8,8,paint);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));paint.setTextSize(23);text(c,label,x+(w-paint.measureText(label))/2,61,23,Color.WHITE,true);}

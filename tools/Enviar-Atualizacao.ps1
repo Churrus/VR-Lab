@@ -1,4 +1,4 @@
-# Upload only the explicit V0.7.0 patch files, in a single non-forced commit.
+# Upload only the explicit V0.8.0 patch files, in a single non-forced commit.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $git = Get-Command git.exe -ErrorAction SilentlyContinue
@@ -7,17 +7,15 @@ function Git-Run { & $git.Source @args; if ($LASTEXITCODE -ne 0) { throw "Git fa
 $files = @(
  'README.md',
  'app/build.gradle',
- 'app/src/main/AndroidManifest.xml',
+ 'app/src/main/aidl/br/com/vrlab/IAppBridge.aidl',
  'app/src/main/java/br/com/vrlab/MainActivity.java',
  'app/src/main/java/br/com/vrlab/VRView.java',
- 'app/src/main/java/br/com/vrlab/Config.java',
- 'app/src/main/java/br/com/vrlab/Tracking.java',
- 'app/src/main/java/br/com/vrlab/PanelGeometry.java',
- 'app/src/main/java/br/com/vrlab/SpatialMath.java',
- 'app/src/main/java/br/com/vrlab/SpatialCamera.java',
- 'app/src/main/java/br/com/vrlab/VirtualRoom.java',
- 'tests/SpatialMathTest.java',
- 'tests/DualWindowTest.java',
+ 'app/src/main/java/br/com/vrlab/AndroidPanel.java',
+ 'app/src/main/java/br/com/vrlab/AppBridge.java',
+ 'app/src/main/java/br/com/vrlab/GameRules.java',
+ 'app/src/main/java/br/com/vrlab/GameTouch.java',
+ 'app/src/main/java/br/com/vrlab/GamingMode.java',
+ 'tests/GameRulesTest.java',
  'tools/Enviar-Atualizacao.ps1'
 )
 foreach ($f in $files) { if (!(Test-Path -LiteralPath (Join-Path $root $f) -PathType Leaf)) { throw "Arquivo faltando: $f. Extraia o ZIP completo." } }
@@ -28,7 +26,7 @@ Push-Location $dir
 try {
     # Verify the expected tested baseline, rather than overwrite a later version.
     $version = Get-Content -Raw app/build.gradle
-    if ($version -notmatch "versionName\s+'0\.4\.3'") { throw 'A versao do repositorio nao e 0.4.3; nao sobrescreva sem revisar.' }
+    if ($version -notmatch "versionName\s+'0\.7\.0'") { throw 'A versao do repositorio nao e 0.7.0; nao sobrescreva sem revisar.' }
     foreach ($f in $files) {
         $to = Join-Path $dir $f
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
@@ -41,7 +39,7 @@ try {
     if ($LASTEXITCODE -ne 1) { throw 'Falha ao comparar arquivos.' }
     $confirm = Read-Host 'Enviar estes arquivos para Churrus/VR-Lab main? Digite SIM'
     if ($confirm -ne 'SIM') { Write-Host 'Envio cancelado.'; return }
-    Git-Run commit -m 'VR Lab v0.7.0 - ambientes 3D, camera, 6DoF e multitarefa'
+    Git-Run commit -m 'VR Lab v0.8.0 - modo gaming experimental'
     Git-Run push origin main
     Write-Host 'Envio concluido. Confira https://github.com/Churrus/VR-Lab/actions'
 } finally { Pop-Location; Write-Host "Copia local preservada em $dir" }

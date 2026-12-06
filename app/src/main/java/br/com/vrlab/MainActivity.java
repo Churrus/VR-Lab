@@ -39,6 +39,8 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
         sensors=(SensorManager)getSystemService(SENSOR_SERVICE);rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){startCamera();}else requestPermissions(new String[]{Manifest.permission.CAMERA},10);
     }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e){if(scene!=null&&scene.gameKey(e))return true;return super.dispatchKeyEvent(e);}
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e){if(scene!=null&&scene.gameMotion(e))return true;return super.dispatchGenericMotionEvent(e);}
     @Override public void onBackPressed(){if(scene!=null&&scene.backInsideVr())return;super.onBackPressed();}
     void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
@@ -80,6 +82,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void recenter(){if(sensorReady)neutral=current;if(spatial!=null)spatialOrigin=spatial.pose;if(lockedView!=null){lockedView=Math3.identity();lockedPosition=SpatialMath.zero();}}
     boolean viewLocked(){return lockedView!=null;}
     void toggleViewLock(){if(lockedView==null){lockedPosition=viewPosition();lockedView=viewRotation();}else{if(spatial==null&&sensorReady)neutral=Math3.mul(current,lockedView);lockedView=null;lockedPosition=null;}}
+    float[] gameRotation(){float[] n=neutral;return n==null?Math3.identity():Math3.mul(Math3.transpose(current),n);}
     float[] viewRotation(){if(lockedView!=null)return lockedView;SpatialMath.Pose p=spatialRelative();if(p!=null)return Math3.transpose(p.rotation);float[] n=neutral;return n==null?Math3.identity():Math3.mul(Math3.transpose(current),n);}
     private void slider(LinearLayout list,String title,int min,int max,int initial,String suffix,IntConsumer onChange){TextView label=new TextView(this);label.setTextColor(Color.WHITE);label.setText(title+": "+initial+suffix);list.addView(label);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(initial-min);list.addView(bar);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){label.setText(title+": "+(p+min)+suffix);onChange.accept(p+min);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});}
     String updateStatus(){return updater==null?"":updater.panelStatus();}
@@ -87,7 +90,7 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.7.0 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.8.0 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         TextView envTitle=new TextView(this);envTitle.setText("Ambiente 3D / realidade mista");list.addView(envTitle);
         Spinner environment=new Spinner(this);environment.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Clássico","Apartamento","Estação espacial","Realidade mista (câmera)"}));environment.setSelection(config.environment);environment.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){config.environment=pos;saveVisuals();}public void onNothingSelected(android.widget.AdapterView<?> p){}});list.addView(environment);
