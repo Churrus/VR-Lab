@@ -1,26 +1,24 @@
-# VR Lab V0.4.2 — Correção de cliques em apps Android
+# VR Lab V0.4.3 — Fechamento de apps e escala da interface
 
-Base V0.4.1, `applicationId=br.com.vrlab`, `versionCode=8`. Correção direcionada ao relato de que o primeiro clique funciona e os seguintes não.
+Base V0.4.2 (inclui a correção de foco e cliques); applicationId br.com.vrlab, versionCode 9.
 
-- O processamento de gestos continua quando a janela virtual toma o foco, desde que o VR Lab esteja em primeiro plano (atividade retomada e visível), sem diálogos próprios de configuração/atualização. A interação continua limitada à tela virtual criada pelo VR Lab. A pausa da atividade ainda libera a tela virtual como antes.
-- A área clicável do aplicativo não muda de alvo durante um comando Shizuku. Uma pinça só captura o gesto se a tela estiver disponível e não houver comando em andamento. Comandos não são enfileirados indefinidamente; pinças durante um comando podem ser descartadas.
-- Tolerância de 24 pixels no display virtual para distinguir oscilação da pinça de arraste. Cliques usam as coordenadas iniciais. Arrastes que retornam ao ponto inicial são cancelados.
-- A barra indica FOCO VR/FOCO APP quando as métricas estão ativadas (FOCO APP significa que a janela VR não possui foco, não uma medição do foco de outro processo). A janela em modo normal mostra o número de comandos concluídos pelo Shizuku e a duração do envio, ou uma mensagem de erro. Isso não mede a latência total das mãos nem confirma que o app respondeu visualmente.
-- Mantidos câmera, MediaPipe, Shizuku, distâncias, barra fixa e tela cheia. Assinatura permanente permanece pendente.
+- Voltar e Apps na janela Android retornam ao launcher do VR Lab. O botão Voltar no modo tela cheia faz o mesmo. A barra APPS retorna ao launcher se um app estiver aberto. Fechar a janela mantém o VR. Nenhum desses botões injeta KEYCODE_BACK no sistema. O botão Android Voltar também fecha primeiro o conteúdo do VR quando aberto.
+- A tela virtual pública recebe o flag AOSP DESTROY_CONTENT_ON_REMOVAL (1<<8), que solicita finalizar suas atividades quando removida em vez de migrá-las para a tela física. O lançamento solicita uma tarefa separada com NEW_TASK | MULTIPLE_TASK. Não há force-stop nem encerramento indiscriminado de outros apps. O Android pode ignorar flags conforme o app/OEM; precisa de teste real. O serviço Shizuku passa à versão 7 para atualizar seu código.
+- Barra inferior: textura mais alta, botões maiores, largura angular padrão 46% maior em relação ao limite anterior na configuração de referência. O modo tela cheia usa o espaço óptico, não apenas o FOV da câmera, e preserva a barra inferior. Na referência FOV 80, proporção por olho 1,1, câmera 68 e 4:3, largura angular projetada (razão largura/distância) passa de 1,191 para 1,588; não é medida óptica física. Curvatura do modo ampliado limitada a 14 graus para caber melhor. O tamanho real varia com a calibração.
+- Ajustes > Calibrar: Tamanho da barra inferior (60–100%) e Tamanho da tela cheia (55–100%). Ambos começam em 100% do novo espaço disponível e são salvos em preferências locais. Não alteramos a calibração nem o motor de mãos. A câmera pode não alcançar todas as bordas no tamanho máximo: diminua o tamanho se isso acontecer. Com teclado aberto, a tela cheia reserva espaço adicional para ele.
 
-## Atualização
-Extraia o ZIP e, no PowerShell na pasta extraída, execute:
+## Atualizar
+Extraia o ZIP de atualização e execute no PowerShell na pasta extraída:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\Enviar-Atualizacao.ps1
 ```
-Digite SIM. O script só aceita V0.4.1 ou V0.4.2 no repositório, faz um commit não forçado e preserva os demais arquivos. Baixe o novo APK em https://github.com/Churrus/VR-Lab/actions quando a compilação estiver verde. Não é necessário configurar assinatura para o teste debug. Uma assinatura diferente pode exigir desinstalar a versão anterior, perdendo dados locais.
+Digite SIM. O script aceita repositório na V0.4.1, V0.4.2 ou V0.4.3 e envia somente os arquivos listados. Baixe o APK debug da compilação mais recente em https://github.com/Churrus/VR-Lab/actions. A assinatura permanente continua pendente.
 
-## Testes
-1. Abra Calculadora pelo Shizuku, em modo normal, e faça 10 cliques separados, abrindo os dedos entre eles. Confirme se o contador Comando # avança e se a calculadora responde.
-2. Observe FOCO VR/FOCO APP e os Hz das mãos antes e depois do primeiro clique. Se a janela não responder, anote o texto de status e os Hz/FPS.
-3. Teste rolagem intencional, tela cheia, restaurar e voltar ao launcher. Confira navegador e configurações.
-4. Abra um diálogo de ajustes/atualização e confirme que o VR não aciona gestos atrás dele. Pause o aplicativo e retorne.
+## Testes no aparelho
+- Abra Calculadora, faça vários cliques e pressione Voltar, depois repita usando Apps e Fechar. Deve permanecer no VR e voltar à lista ou ao dock conforme o botão.
+- Repita no modo tela cheia e em outro app. Confira se o app externo não é transferido à tela física, inclusive se já estava aberto antes do VR.
+- Teste tamanho máximo e reduzido, teclado aberto, cliques nos cantos, recentralizar, e reabrir VR para confirmar a persistência dos tamanhos. O FOV da câmera e os limites ópticos podem diferir do cálculo.
 
-## Validação e limites
-3837 verificações Java das regras de foco e movimento passaram, incluindo 100 verificações de foco após o primeiro clique. Os seis testes Java anteriores também passaram. A transferência de foco é uma hipótese fundamentada no código e no comportamento do Android, não uma causa medida no aparelho. Não há SDK Android local, portanto a compilação e os testes de toque/câmera no dispositivo continuam pendentes. Nenhuma alteração enviada ao repositório.
+## Validação
+Testes Java puros: 414720 inversões de projeção/hit-test para dock e tela cheia, testes de tamanho, separação central, botões e rotação; mais testes anteriores de foco, navegação, geometria e atualização. Sem SDK Android neste ambiente; compilação, gerenciamento de tarefas pelo Android/Shizuku e desempenho no aparelho ainda pendentes. Não houve envio direto ao GitHub.

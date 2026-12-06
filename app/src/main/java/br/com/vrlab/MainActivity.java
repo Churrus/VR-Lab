@@ -32,12 +32,12 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     private float[] lockedView;
     private boolean dialogOpen; private boolean destroyed; private boolean gestureHostResumed;
     private Updater updater; private Button updateButton;
-    @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);immersive();
+    @Override public void onCreate(Bundle state){super.onCreate(state);android.content.SharedPreferences prefs=getSharedPreferences("vr_sizes",MODE_PRIVATE);config.dockScale=Math3.clamp(prefs.getFloat("dock",1f),.60f,1f);config.fullscreenScale=Math3.clamp(prefs.getFloat("full",1f),.55f,1f);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);immersive();
         tracking=new Tracking(this,config);scene=new VRView(this,config,tracking);setContentView(scene);updater=new Updater(this);updater.check(false);
         sensors=(SensorManager)getSystemService(SENSOR_SERVICE);rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){startCamera();}else requestPermissions(new String[]{Manifest.permission.CAMERA},10);
     }
-    @Override public void onBackPressed(){if(scene!=null&&scene.exitBrowser())return;super.onBackPressed();}
+    @Override public void onBackPressed(){if(scene!=null&&scene.backInsideVr())return;super.onBackPressed();}
     void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
     @Override protected void onResume(){super.onResume();gestureHostResumed=true;if(rotationSensor!=null)sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME);if(scene!=null)scene.resumeBrowser();}
@@ -65,9 +65,11 @@ public class MainActivity extends ComponentActivity implements SensorEventListen
     void openUpdates(){if(updater!=null){scene.resetGestures();updater.open();}}
     @Override protected void onActivityResult(int r,int c,android.content.Intent data){super.onActivityResult(r,c,data);if(updater!=null&&r==Updater.INSTALL_PERMISSION)updater.permissionReturned();}
     void settings(){if(dialogOpen||isFinishing())return;dialogOpen=true;int oldResolution=config.resolution;ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(24,8,24,8);scroll.addView(list);
-        TextView intro=new TextView(this);intro.setText("V0.4.2 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
+        TextView intro=new TextView(this);intro.setText("V0.4.3 • Calibre fora do headset. Abra os ajustes pela barra inferior. Aponte o indicador e faça pinça para ativar os botões.");intro.setTextColor(Color.LTGRAY);list.addView(intro);
         updateButton=new Button(this);updateUi();updateButton.setOnClickListener(v->openUpdates());list.addView(updateButton);
         Switch stereo=new Switch(this);stereo.setText("Modo estéreo (VR Box)");stereo.setChecked(config.stereo);stereo.setOnCheckedChangeListener((b,v)->config.stereo=v);list.addView(stereo);
+        slider(list,"Tamanho da barra inferior",60,100,Math.round(config.dockScale*100),"%",v->{config.dockScale=v/100f;getSharedPreferences("vr_sizes",MODE_PRIVATE).edit().putFloat("dock",config.dockScale).apply();});
+        slider(list,"Tamanho da tela cheia",55,100,Math.round(config.fullscreenScale*100),"%",v->{config.fullscreenScale=v/100f;getSharedPreferences("vr_sizes",MODE_PRIVATE).edit().putFloat("full",config.fullscreenScale).apply();});
         slider(list,"Distância do menu (cm)",100,1000,Math.round(config.distance*100),"",v->config.distance=v/100f);
         slider(list,"Curvatura total (0 = plano)",0,100,Math.round(config.curvature),"°",v->config.curvature=v);
         slider(list,"Largura do painel (cm)",70,300,Math.round(config.width*100),"",v->config.width=v/100f);
